@@ -389,11 +389,42 @@ function veTruong(f, k, ro) {
   return h + '</div>';
 }
 function danhDau() { S.dirty = true; store('draft_' + S.user.u + '_' + P.id, { t: Date.now(), v: P.v, ttdb: P.ttdb }); }
+/**
+ * Kiểm tra độ khớp giữa các ô căn cứ và 3 quyết định (Hội đồng chọn 17/12/2026).
+ * Trả về danh sách { ma, lyDo (true = bắt ghi lý do ở AH (Ghi chú, căn cứ)), nd }.
+ * M: các mức từ thấp đến cao (RẤT THẤP … RẤT CAO). Các ô căn cứ cùng chiều: mức cao = nguy hiểm hơn / yếu hơn.
+ */
+function kiemTraKhop(v, M) {
+  var ix = function (x) { return M.indexOf(String(x || '')); }, out = [];
+  var J = ix(v.J), O = ix(v.O), AA = ix(v.AA), I = String(v.I || '');
+  var co = function (cs) { return cs.map(function (c) { return ix(v[c]); }).filter(function (i) { return i >= 0; }); };
+  // O (Mức hậu quả) so với K–N
+  var kn = co(['K', 'L', 'M', 'N']);
+  if (O >= 0 && kn.length) {
+    var mx = Math.max.apply(null, kn);
+    if (O < mx) out.push({ ma: 'O1', lyDo: true, nd: 'O (Mức hậu quả) thấp hơn mức cao nhất của K–N (Các loại hậu quả) là ' + M[mx] });
+    if (O > mx) out.push({ ma: 'O2', lyDo: true, nd: 'O (Mức hậu quả) cao hơn mức cao nhất của K–N (Các loại hậu quả) là ' + M[mx] });
+  }
+  // AA (Mức độ dễ bị tổn thương) so với R, S, U, V, W, Z
+  var rz = co(['R', 'S', 'U', 'V', 'W', 'Z']);
+  if (AA >= 0 && rz.length) {
+    var lo = Math.min.apply(null, rz), hi = Math.max.apply(null, rz);
+    if (AA < lo || AA > hi) out.push({ ma: 'A1', lyDo: true, nd: 'AA (Mức độ dễ bị tổn thương) nằm ngoài khoảng ' + M[lo] + ' – ' + M[hi] + ' của R, S, U, V, W, Z (Biện pháp đang áp dụng, Người nội bộ)' });
+    var s = rz.slice().sort(function (a, b) { return a - b; }), n = s.length, med = (s[Math.floor((n - 1) / 2)] + s[Math.ceil((n - 1) / 2)]) / 2;
+    if (Math.abs(AA - med) >= 2) out.push({ ma: 'A2', lyDo: false, nd: 'AA (Mức độ dễ bị tổn thương) lệch từ 2 mức trở lên so với mức giữa của R, S, U, V, W, Z' });
+  }
+  var Z = ix(v.Z);
+  if (Z >= 3 && AA >= 0 && AA <= 1) out.push({ ma: 'A3', lyDo: false, nd: 'Z (Người nội bộ) từ CAO trở lên nhưng AA (Mức độ dễ bị tổn thương) từ THẤP trở xuống' });
+  // J (Mức khả năng xảy ra) so với I, F, H
+  if (J === M.length - 1 && I && !/trinh sát|tình báo|vụ việc/i.test(I)) out.push({ ma: 'J1', lyDo: true, nd: 'J (Mức khả năng xảy ra) RẤT CAO nhưng I (Nguồn thông tin chính) không phải nguồn trinh sát, tình báo hoặc vụ việc đã xảy ra' });
+  if (J === M.length - 2 && /công khai|^nguồn khác/i.test(I)) out.push({ ma: 'J2', lyDo: false, nd: 'J (Mức khả năng xảy ra) CAO nhưng I (Nguồn thông tin chính) là ' + I.toLowerCase() });
+  var F = Number(v.F), H = Number(v.H);
+  if (J >= 0 && F >= 1 && H >= 1 && J > Math.min(F, H) - 1) out.push({ ma: 'J3', lyDo: false, nd: 'J (Mức khả năng xảy ra) cao hơn mức thấp hơn trong F (Điểm ý định) và H (Điểm năng lực) là ' + M[Math.min(F, H) - 1] });
+  return out;
+}
 function canhBao() {
-  // Mục 8.2 bước 4: O (Mức hậu quả) không thấp hơn mặt cao nhất trong K, L, M, N
-  if (P.ttdb || !P.v.O) return '';
-  var m = Math.max.apply(null, ['K', 'L', 'M', 'N'].map(function (c) { return MUC.indexOf(P.v[c]); }));
-  return m > MUC.indexOf(P.v.O) ? nhanCot('O') + ' đang thấp hơn mặt cao nhất trong K–N (' + MUC[m] + '). Nếu giữ, ghi lý do ở ' + nhanCot('AH') + '.' : '';
+  if (P.ttdb) return [];
+  return kiemTraKhop(P.v, MUC);
 }
 function capNhatKQ() {
   var J = P.ttdb ? '' : P.v.J, O = P.ttdb ? '' : P.v.O, AA = P.ttdb ? '' : P.v.AA;
@@ -406,7 +437,7 @@ function capNhatKQ() {
   var th = $('#ttHelp'); if (th) th.innerHTML = P.ttdb === 'Không áp dụng' ? 'Đã ẩn các phần không cần thiết. Chỉ bắt buộc ghi lý do ở ' + nhanCot('AH') + ', ví dụ "KHÔNG ÁP DỤNG – cảng không khai thác hàng hóa".'
     : P.ttdb === 'Chưa đủ căn cứ' ? 'Bỏ trống ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + '. Bắt buộc ghi ở ' + nhanCot('AH') + ' còn thiếu thông tin gì, cần đơn vị nào cung cấp. Các căn cứ đã có vẫn nên ghi lại.'
     : 'Đánh giá bình thường: bắt buộc chọn 3 quyết định ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + ' và các ô chọn mức làm căn cứ (đánh dấu "* Bắt buộc"). Các ô nhập chữ ghi nếu có; thư ký sẽ biên tập theo kết luận của Hội đồng.';
-  var w = $('#rWarn'); if (w) w.textContent = canhBao();
+  var w = $('#rWarn'); if (w) { var kt = canhBao(); w.innerHTML = kt.map(function (x) { return '<div style="margin-top:6px;color:' + (x.lyDo ? '#b91c1c' : '#b45309') + '"><b>' + x.ma + (x.lyDo ? ' – cần ghi lý do ở ' + nhanCot('AH') : ' – cảnh báo') + ':</b> ' + esc(x.nd) + '.</div>'; }).join(''); }
   ['J', 'O', 'AA', 'AD'].forEach(function (c) { var el = $('.fld[data-f="' + c + '"]'); if (el) el.classList.toggle('dis', !!P.ttdb); });
 }
 function thieuBB() {
@@ -426,7 +457,15 @@ function luu(tt) {
       toast('Còn thiếu ' + ms.length + ' thông tin bắt buộc (đã tô đỏ). Có thể bấm Lưu nháp để làm tiếp sau.', true); return;
     }
   }
-  if (tt === 'Hoàn thành' && canhBao() && !confirm(canhBao() + '\n\nVẫn hoàn thành phiếu?')) return;
+  if (tt === 'Hoàn thành') {
+    var kt = canhBao(), ld = kt.filter(function (x) { return x.lyDo; });
+    if (ld.length && !String(P.v.AH || '').trim()) {
+      var eh = $('.fld[data-f="AH"]'); if (eh) { eh.classList.add('miss'); window.scrollTo({ top: eh.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }
+      toast('Cần ghi lý do ở ' + nhanCot('AH') + ': ' + ld.map(function (x) { return x.ma; }).join(', ') + '. Xem mục Kết quả tự tính.', true); return;
+    }
+    var cb = kt.filter(function (x) { return !x.lyDo; });
+    if (cb.length && !confirm('Cảnh báo về độ khớp căn cứ:\n- ' + cb.map(function (x) { return x.nd; }).join('\n- ') + '\n\nVẫn hoàn thành phiếu?')) return;
+  }
   var b1 = $('#bNhap'), b2 = $('#bXong'); b1.disabled = b2.disabled = true;
   call('luuPhieu', { id: P.id, v: P.v, ttdb: P.ttdb, trangThai: tt }).then(function (r) {
     S.dirty = false; store('draft_' + S.user.u + '_' + P.id, null);
@@ -598,7 +637,7 @@ function veTH() {
         '<td>' + x.soPhieu + (x.soKad ? '<div class="small muted">' + x.soKad + ' không áp dụng</div>' : '') + (x.soCdcc ? '<div class="small muted">' + x.soCdcc + ' chưa đủ căn cứ</div>' : '') + (x.soNhap ? '<div class="small muted">' + x.soNhap + ' nháp</div>' : '') + '</td>' +
         '<td>' + lv(x.J, '—') + '<div style="margin-top:6px">' + distBar(x.pbJ) + '</div></td><td>' + lv(x.O, '—') + '<div style="margin-top:6px">' + distBar(x.pbO) + '</div></td><td>' + lv(x.Q, '—') + '</td>' +
         '<td>' + lv(x.AA, '—') + '<div style="margin-top:6px">' + distBar(x.pbAA) + '</div></td><td>' + lv(x.AC, '—') + (x.AD ? '<div class="small muted" style="margin-top:4px">AD đề xuất: ' + esc(x.AD) + '</div>' : '') + '</td>' +
-        '<td>' + (!x.soPhieu ? '<span class="tag">Chưa có phiếu</span>' : (x.canThaoLuan ? '<span class="tag na">Cần thảo luận</span>' : '<span class="tag ok">Đồng thuận</span>') + '<div class="small muted" style="margin-top:6px;white-space:nowrap">Cùng mức: J ' + x.tlJ + '% · O ' + x.tlO + '% · AA ' + x.tlAA + '%</div>') + '</td></tr>';
+        '<td>' + (!x.soPhieu ? '<span class="tag">Chưa có phiếu</span>' : (x.soNgoaiLe ? '<span class="tag draft" title="Phiếu có lệch giữa ô căn cứ và mức đã chọn">' + x.soNgoaiLe + ' phiếu ngoại lệ</span> ' : '') + (x.canThaoLuan ? '<span class="tag na">Cần thảo luận</span>' : '<span class="tag ok">Đồng thuận</span>') + '<div class="small muted" style="margin-top:6px;white-space:nowrap">Cùng mức: J ' + x.tlJ + '% · O ' + x.tlO + '% · AA ' + x.tlAA + '%</div>') + '</td></tr>';
     }).join('') : '<tr><td colspan="9" class="empty">Không có kịch bản phù hợp.</td></tr>') + '</table></div><p class="muted small">Chạm vào một dòng để xem ý kiến từng thành viên. Mức có đánh dấu "Cần thảo luận" là mức trung vị đề xuất.</p>';
   $$('[data-ct]').forEach(function (r) { r.onclick = function () { chiTiet(r.dataset.ct); }; });
 }
@@ -609,7 +648,7 @@ function chiTiet(id) {
     modal('<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h3>' + esc(id) + ' – ý kiến từng thành viên</h3><p class="muted small" style="margin:0 0 12px">' + esc(k.C) + '</p></div><button class="btn btn-ghost btn-sm" data-close>Đóng</button></div>' +
       (ds.length ? '<div class="tbl-wrap"><table class="tbl"><tr><th>Thành viên</th><th>Trạng thái</th><th>F (Điểm ý định)</th><th>H (Điểm năng lực)</th><th>J (Mức khả năng xảy ra)</th><th>O (Mức hậu quả)</th><th>Q (Rủi ro hiện có)</th><th>AA (Mức dễ bị tổn thương)</th><th>AC (Rủi ro còn lại)</th><th>AD (Điều chỉnh)</th><th>AH (Ghi chú, căn cứ)</th></tr>' +
         ds.map(function (d) {
-          return '<tr><td><b>' + esc(d.hoTen) + '</b><div class="small muted">' + esc(d.capNhat) + '</div></td><td>' + (d.trangThai === 'Hoàn thành' ? '<span class="tag ok">Hoàn thành</span>' : '<span class="tag draft">Nháp</span>') + (d.ttdb ? '<div><span class="tag na">' + esc(d.ttdb) + '</span></div>' : '') + '</td><td>' + esc(d.F) + '</td><td>' + esc(d.H) + '</td><td>' + lv(d.J, '—') + '</td><td>' + lv(d.O, '—') + '</td><td>' + lv(d.Q, '—') + '</td><td>' + lv(d.AA, '—') + '</td><td>' + lv(d.AC, '—') + '</td><td>' + (d.AD ? lv(d.AD) : '') + '</td><td style="min-width:220px" class="small">' + nl(d.AH) + '</td></tr>';
+          return '<tr><td><b>' + esc(d.hoTen) + '</b><div class="small muted">' + esc(d.capNhat) + '</div></td><td>' + (d.trangThai === 'Hoàn thành' ? '<span class="tag ok">Hoàn thành</span>' : '<span class="tag draft">Nháp</span>') + (d.ttdb ? '<div><span class="tag na">' + esc(d.ttdb) + '</span></div>' : '') + '</td><td>' + esc(d.F) + '</td><td>' + esc(d.H) + '</td><td>' + lv(d.J, '—') + '</td><td>' + lv(d.O, '—') + '</td><td>' + lv(d.Q, '—') + '</td><td>' + lv(d.AA, '—') + '</td><td>' + lv(d.AC, '—') + '</td><td>' + (d.AD ? lv(d.AD) : '') + '</td><td style="min-width:220px" class="small">' + (d.ngoaiLe && d.ngoaiLe.length ? '<div style="color:#b45309;margin-bottom:6px"><b>Ngoại lệ căn cứ:</b><br>' + d.ngoaiLe.map(esc).join('<br>') + '</div>' : '') + nl(d.AH) + '</td></tr>';
         }).join('') + '</table></div>' : '<div class="empty">Chưa có thành viên nào chấm kịch bản này.</div>'), true);
   }).catch(function (e) { toast(e.message, true); }).then(function () { busy(false); });
 }

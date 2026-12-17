@@ -355,6 +355,10 @@ function luuPhieu_(s, p) {
       var thieu = []; COT.forEach(function (c) { var f = hopLe[c]; if (f && f.batBuoc === 'Bắt buộc' && !v[c]) thieu.push('Cột ' + c + ' (' + f.ngan + ')'); });
       if (thieu.length) throw new Error('Còn thiếu ' + thieu.length + ' thông tin bắt buộc: ' + thieu.join(', ') + '.');
     }
+    if (!ttdb) {
+      var ld = kiemTraKhop(v, N.muc).filter(function (x) { return x.lyDo; });
+      if (ld.length && !v.AH) throw new Error('Cần ghi lý do ở Cột AH (Ghi chú, căn cứ) vì: ' + ld.map(function (x) { return x.nd; }).join('; ') + '.');
+    }
     if (v.AD && !v.AH) throw new Error('Đã chọn Cột AD (Rủi ro còn lại – điều chỉnh): ghi lý do ở Cột AH (Ghi chú, căn cứ).');
   }
   var row = [s.u + '|' + id, s.u, s.hoTen, id, xong ? 'Hoàn thành' : 'Nháp', ttdb].concat(COT.map(function (c) { return /^[=+\-@]/.test(v[c]) ? "'" + v[c] : v[c]; })).concat([new Date()]);
@@ -367,6 +371,40 @@ function luuPhieu_(s, p) {
 }
 
 /* ============================ TỔNG HỢP (mục 8.2, bước 3: quy tắc 1 mức) ============================ */
+/**
+ * Kiểm tra độ khớp giữa các ô căn cứ và 3 quyết định (Hội đồng chọn 17/12/2026).
+ * Trả về danh sách { ma, lyDo (true = bắt ghi lý do ở AH (Ghi chú, căn cứ)), nd }.
+ * M: các mức từ thấp đến cao (RẤT THẤP … RẤT CAO). Các ô căn cứ cùng chiều: mức cao = nguy hiểm hơn / yếu hơn.
+ */
+function kiemTraKhop(v, M) {
+  var ix = function (x) { return M.indexOf(String(x || '')); }, out = [];
+  var J = ix(v.J), O = ix(v.O), AA = ix(v.AA), I = String(v.I || '');
+  var co = function (cs) { return cs.map(function (c) { return ix(v[c]); }).filter(function (i) { return i >= 0; }); };
+  // O (Mức hậu quả) so với K–N
+  var kn = co(['K', 'L', 'M', 'N']);
+  if (O >= 0 && kn.length) {
+    var mx = Math.max.apply(null, kn);
+    if (O < mx) out.push({ ma: 'O1', lyDo: true, nd: 'O (Mức hậu quả) thấp hơn mức cao nhất của K–N (Các loại hậu quả) là ' + M[mx] });
+    if (O > mx) out.push({ ma: 'O2', lyDo: true, nd: 'O (Mức hậu quả) cao hơn mức cao nhất của K–N (Các loại hậu quả) là ' + M[mx] });
+  }
+  // AA (Mức độ dễ bị tổn thương) so với R, S, U, V, W, Z
+  var rz = co(['R', 'S', 'U', 'V', 'W', 'Z']);
+  if (AA >= 0 && rz.length) {
+    var lo = Math.min.apply(null, rz), hi = Math.max.apply(null, rz);
+    if (AA < lo || AA > hi) out.push({ ma: 'A1', lyDo: true, nd: 'AA (Mức độ dễ bị tổn thương) nằm ngoài khoảng ' + M[lo] + ' – ' + M[hi] + ' của R, S, U, V, W, Z (Biện pháp đang áp dụng, Người nội bộ)' });
+    var s = rz.slice().sort(function (a, b) { return a - b; }), n = s.length, med = (s[Math.floor((n - 1) / 2)] + s[Math.ceil((n - 1) / 2)]) / 2;
+    if (Math.abs(AA - med) >= 2) out.push({ ma: 'A2', lyDo: false, nd: 'AA (Mức độ dễ bị tổn thương) lệch từ 2 mức trở lên so với mức giữa của R, S, U, V, W, Z' });
+  }
+  var Z = ix(v.Z);
+  if (Z >= 3 && AA >= 0 && AA <= 1) out.push({ ma: 'A3', lyDo: false, nd: 'Z (Người nội bộ) từ CAO trở lên nhưng AA (Mức độ dễ bị tổn thương) từ THẤP trở xuống' });
+  // J (Mức khả năng xảy ra) so với I, F, H
+  if (J === M.length - 1 && I && !/trinh sát|tình báo|vụ việc/i.test(I)) out.push({ ma: 'J1', lyDo: true, nd: 'J (Mức khả năng xảy ra) RẤT CAO nhưng I (Nguồn thông tin chính) không phải nguồn trinh sát, tình báo hoặc vụ việc đã xảy ra' });
+  if (J === M.length - 2 && /công khai|^nguồn khác/i.test(I)) out.push({ ma: 'J2', lyDo: false, nd: 'J (Mức khả năng xảy ra) CAO nhưng I (Nguồn thông tin chính) là ' + I.toLowerCase() });
+  var F = Number(v.F), H = Number(v.H);
+  if (J >= 0 && F >= 1 && H >= 1 && J > Math.min(F, H) - 1) out.push({ ma: 'J3', lyDo: false, nd: 'J (Mức khả năng xảy ra) cao hơn mức thấp hơn trong F (Điểm ý định) và H (Điểm năng lực) là ' + M[Math.min(F, H) - 1] });
+  return out;
+}
+
 function idx_(x) { return nen_().muc.indexOf(x); }
 function pb_(arr) { var o = {}; nen_().muc.forEach(function (m) { o[m] = 0; }); arr.forEach(function (x) { if (o[x] !== undefined) o[x]++; }); return o; }
 // Chênh ≤ 1 mức: lấy mức đa số (hòa thì lấy mức cao hơn). Chênh ≥ 2 mức: cần thảo luận, đề xuất trung vị trên.
@@ -394,6 +432,7 @@ function tongHop_() {
       J: g.J.muc, O: g.O.muc, AA: g.AA.muc, Q: Q, AC: AC, AD: ad,
       pbJ: pb_(dc.map(function (d) { return d.J; })), pbO: pb_(dc.map(function (d) { return d.O; })), pbAA: pb_(dc.map(function (d) { return d.AA; })),
       tlJ: g.J.tyLe, tlO: g.O.tyLe, tlAA: g.AA.tyLe,
+      soNgoaiLe: dc.filter(function (d) { return kiemTraKhop(d, M).length; }).length,
       doLech: lech, canThaoLuan: !g.J.datNguong || !g.O.datNguong || !g.AA.datNguong || (dc.length > 0 && dc.length < p.length) };
   });
   var tv = dsThanhVien_();
@@ -401,7 +440,8 @@ function tongHop_() {
 }
 function chiTietKichBan_(id) {
   return docDG_().filter(function (d) { return d.id === id; }).map(function (d) {
-    return { hoTen: d.hoTen, trangThai: d.trangThai, ttdb: d.ttdb, F: d.F, H: d.H, J: d.J, O: d.O, Q: d.Q, AA: d.AA, AC: d.AC, AD: d.AD, AH: d.AH, capNhat: fmt_(d.capNhat) };
+    return { hoTen: d.hoTen, trangThai: d.trangThai, ttdb: d.ttdb, F: d.F, H: d.H, J: d.J, O: d.O, Q: d.Q, AA: d.AA, AC: d.AC, AD: d.AD, AH: d.AH, capNhat: fmt_(d.capNhat),
+      ngoaiLe: d.ttdb ? [] : kiemTraKhop(d, nen_().muc).map(function (x) { return x.ma + ': ' + x.nd; }) };
   });
 }
 function luuCauHinh_(d) {
@@ -440,7 +480,7 @@ function xuatTongHop_(taiXuong) {
   var pb = function (o) { return M.map(function (m) { return o[m]; }).join(' / '); };
   var r1 = th.ds.map(function (d, i) {
     return [i + 1, d.id, d.nhom, d.viTri, d.C, d.apDung, d.soPhieu, d.soKad, d.soCdcc, d.J, pb(d.pbJ), d.O, pb(d.pbO), d.Q, d.AA, pb(d.pbAA), d.AC, d.AD,
-      d.soPhieu === 0 ? 'Chưa có phiếu' : (d.canThaoLuan ? 'Cần thảo luận' : 'Đồng thuận') + (d.soPhieu ? ' (cùng mức: J ' + d.tlJ + '%, O ' + d.tlO + '%, AA ' + d.tlAA + '%)' : '')];
+      d.soPhieu === 0 ? 'Chưa có phiếu' : (d.canThaoLuan ? 'Cần thảo luận' : 'Đồng thuận') + (d.soPhieu ? ' (cùng mức: J ' + d.tlJ + '%, O ' + d.tlO + '%, AA ' + d.tlAA + '%)' : '') + (d.soNgoaiLe ? '; ' + d.soNgoaiLe + ' phiếu có ngoại lệ căn cứ' : '')];
   });
   var s1 = out.insertSheet('Tổng hợp kết quả');
   bang_(s1, ['STT (Số thứ tự)', 'ID (Mã kịch bản)', 'Nhóm (Trang tính công cụ A08)', 'Vị trí (Mã số dòng; BS = bổ sung)', 'C (Kịch bản)', 'Áp dụng (Theo danh mục)',

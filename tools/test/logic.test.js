@@ -29,7 +29,7 @@ assert(!api('luuPhieu', A, { id: 'KB01', v: {}, trangThai: 'Nháp' }).ok, 'admin
 const t = T.map(x => x.token);
 // Điền đủ trường bắt buộc (giá trị hợp lệ đầu tiên) cho phiếu "Hoàn thành"
 const NEN = api('khoiDong', t[0]).data, FLD = {}; NEN.sections.forEach(x => x.fields.forEach(f => FLD[f.col] = f));
-const du = v => { const o = Object.assign({}, v); Object.values(FLD).forEach(f => { if (f.batBuoc === 'Bắt buộc' && !f.quyetDinh && !(f.col in o)) o[f.col] = f.loai === 'chon' ? f.opts[0].v : 'căn cứ ' + f.col; }); return o; };
+const du = v => { const o = Object.assign({}, v); Object.values(FLD).forEach(f => { if (f.batBuoc === 'Bắt buộc' && !f.quyetDinh && !(f.col in o)) o[f.col] = f.loai !== 'chon' ? 'căn cứ ' + f.col : 'KLMN'.includes(f.col) && o.O ? o.O : 'RSUVWZ'.includes(f.col) && o.AA ? o.AA : f.col === 'I' ? f.opts.find(x => /Vụ việc/.test(x.v)).v : f.opts[0].v; }); return o; };
 assert.strictEqual(FLD.J.batBuoc, 'Bắt buộc'); assert.strictEqual(FLD.K.batBuoc, 'Bắt buộc'); assert.strictEqual(FLD.T.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.E.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.AE.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.F.batBuoc, 'Không bắt buộc');
 // Chỉ bắt buộc J, O, AA
 r = api('luuPhieu', t[1], { id: 'KB05', v: { J: 'CAO', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }); assert(!r.ok && /Cột K \(/.test(r.loi) && /Cột Z \(/.test(r.loi) && !/Cột E \(/.test(r.loi) && !/Cột F \(/.test(r.loi), r.loi);
@@ -85,4 +85,24 @@ r = api('khoiDong', A); assert(r.hetHan && !r.ok);
 assert(api('dangNhap', null, { u: 'admin', p: process.env.ADMIN_PW }).hetHan);
 assert(api('luuPhieu', t[1], { id: 'KB03', v: {}, trangThai: 'Nháp' }).hetHan);
 { const tl = x => vmm.runInContext('tyLe_(' + JSON.stringify(x) + ')', ctx); assert.deepStrictEqual(['67%', '2/3', 0.75, '', 'abc'].map(tl), [67, 66.7, 75, 0, 0]); }
+// Quy tắc độ khớp căn cứ (O1, O2, A1, A2, A3, J1, J2, J3)
+{ const M5 = ['RẤT THẤP', 'THẤP', 'TRUNG BÌNH', 'CAO', 'RẤT CAO'];
+  const kt = v => JSON.parse(vmm.runInContext('JSON.stringify(kiemTraKhop(' + JSON.stringify(v) + ', ' + JSON.stringify(M5) + '))', ctx)).map(x => x.ma + (x.lyDo ? '!' : ''));
+  assert.deepStrictEqual(kt({ O: 'CAO', K: 'CAO', L: 'THẤP' }), []);
+  assert.deepStrictEqual(kt({ O: 'TRUNG BÌNH', K: 'CAO' }), ['O1!']);
+  assert.deepStrictEqual(kt({ O: 'RẤT CAO', K: 'CAO' }), ['O2!']);
+  assert.deepStrictEqual(kt({ AA: 'TRUNG BÌNH', R: 'THẤP', S: 'CAO', U: 'TRUNG BÌNH' }), []);
+  assert.deepStrictEqual(kt({ AA: 'RẤT CAO', R: 'THẤP', S: 'CAO' }), ['A1!', 'A2']);
+  assert.deepStrictEqual(kt({ AA: 'CAO', R: 'RẤT THẤP', S: 'THẤP', U: 'THẤP', V: 'THẤP', W: 'THẤP', Z: 'CAO' }), ['A2']);
+  assert.deepStrictEqual(kt({ AA: 'THẤP', Z: 'CAO' }), ['A1!', 'A2', 'A3']);
+  assert.deepStrictEqual(kt({ J: 'RẤT CAO', I: 'Nguồn công khai' }), ['J1!']);
+  assert.deepStrictEqual(kt({ J: 'RẤT CAO', I: 'Vụ việc đã xảy ra trong quá khứ' }), []);
+  assert.deepStrictEqual(kt({ J: 'CAO', I: 'Nguồn khác' }), ['J2']);
+  assert.deepStrictEqual(kt({ J: 'TRUNG BÌNH', F: '5', H: '2' }), ['J3']);
+  assert.deepStrictEqual(kt({ J: 'THẤP', F: '5', H: '2' }), []);
+  datGio('2026-12-17T10:00:00Z'); // máy chủ chặn khi thiếu lý do, cho qua khi có AH
+  let rr = api('luuPhieu', t[1], { id: 'KB07', v: du({ J: 'THẤP', O: 'THẤP', AA: 'THẤP', K: 'CAO' }), trangThai: 'Hoàn thành' }); assert(!rr.ok && /AH/.test(rr.loi), rr.loi);
+  rr = api('luuPhieu', t[1], { id: 'KB07', v: du({ J: 'THẤP', O: 'THẤP', AA: 'THẤP', K: 'CAO', AH: 'Hậu quả về người chỉ giả định, đã có phương án y tế' }), trangThai: 'Hoàn thành' }); assert(rr.ok, rr.loi);
+  assert.strictEqual(api('tongHop', A).data.ds.find(x => x.id === 'KB07').soNgoaiLe, 1);
+}
 console.log('ALL LOGIC TESTS PASSED');
