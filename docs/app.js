@@ -619,6 +619,15 @@ VIEWS.adCaiDat = function () {
 
 /* ====================== CHẠY ====================== */
 batDau();
+/* Vá giao diện khi trình duyệt còn giữ bản index.html cũ trong bộ nhớ đệm */
+(function () {
+  $$('.login-hero .small').forEach(function (e) { if (/hạn chế/i.test(e.textContent)) e.textContent = 'Tài liệu sử dụng nội bộ cho Hội đồng.'; });
+  if (!document.getElementById('btnCaiApp')) {
+    var bl = document.getElementById('btnLogin');
+    if (bl) bl.insertAdjacentHTML('afterend', '<button class="btn btn-ghost btn-block" type="button" id="btnCaiApp" style="margin-top:12px;white-space:normal;height:auto">📲 Cài ứng dụng lên màn hình chính</button>');
+  }
+})();
+
 /* ====================== XEM / ẨN MẬT KHẨU ====================== */
 function ganMatKhau(root) {
   (root || document).querySelectorAll('input[type="password"]:not([data-pw])').forEach(function (inp) {
