@@ -1,4 +1,5 @@
-// SEED=seed.json ADMIN_PW=... node logic.test.js   (seed tạo bằng tools/build_seed.py với cùng ADMIN_PW)
+// SEED=seed.json ADMIN_PW=... FIRST_PW=... node logic.test.js   (seed tạo bằng tools/build_seed.py với cùng ADMIN_PW, FIRST_PW)
+const FP = process.env.FIRST_PW; // mật khẩu lần đầu dùng khi tạo seed (FIRST_PW)
 const assert = require('assert');
 const { main, created, api, cache } = require('./harness.js');
 const PW = process.env.ADMIN_PW;
@@ -15,6 +16,14 @@ for (const [n, u, cm] of [['Nguyễn Văn A', 'nva', 'Cảng vụ hàng không']
 assert(!api('taoThanhVien', A, { hoTen: 'x', u: 'nva' }).ok);
 const T = U.map(x => { const t = api('dangNhap', null, { u: x.u, p: x.p }); assert(t.ok, t.loi); return t.data; });
 assert.strictEqual(T[0].user.chuyenMon, 'Cảng vụ hàng không');
+// Mật khẩu lần đầu chung (CauHinh MAT_KHAU_LAN_DAU) và bắt buộc đổi
+assert.strictEqual(U[0].p, FP); assert.strictEqual(T[0].user.doiMK, true);
+assert(api('luuPhieu', T[0].token, { id: 'KB01', v: {}, trangThai: 'Nháp' }).doiMK, 'blocked until password changed');
+assert(api('khoiDong', T[0].token).ok);
+assert(!api('doiMatKhau', T[0].token, { cu: FP, moi: FP }).ok, 'must differ');
+T.forEach((x, i) => { const r2 = api('doiMatKhau', x.token, { cu: U[i].p, moi: 'Rieng-' + i + '-2026' }); assert(r2.ok, r2.loi); U[i].p = 'Rieng-' + i + '-2026'; });
+assert.strictEqual(api('khoiDong', T[0].token).data.user.doiMK, false);
+assert.strictEqual(api('dangNhap', null, { u: 'nva', p: U[0].p }).data.user.doiMK, false);
 assert(!api('dsThanhVien', T[0].token).ok, 'member blocked from admin');
 assert(!api('luuPhieu', A, { id: 'KB01', v: {}, trangThai: 'Nháp' }).ok, 'admin cannot score');
 const t = T.map(x => x.token);
@@ -43,6 +52,8 @@ r = api('xuatTongHop', A, { taiXuong: true }); assert(r.ok, r.loi);
 console.log('Sheets:', created[0].sheets.map(s => s.name).join(' | '));
 assert(api('luuCauHinh', A, { tenDonVi: 'CHK Test' }).ok); assert.strictEqual(api('trangThai').data.cauHinh.tenDonVi, 'CHK Test');
 assert(api('doiMatKhau', t[0], { cu: U[0].p, moi: 'MatKhauMoi1' }).ok); assert(api('dangNhap', null, { u: 'nva', p: 'MatKhauMoi1' }).ok);
+{ const rr = api('datLaiMatKhau', A, { u: 'lec' }); assert.strictEqual(rr.data.p, FP); assert.strictEqual(api('dangNhap', null, { u: 'lec', p: FP }).data.user.doiMK, true); U[2].p = FP; }
+{ const hd = api('huongDan', A).data; const all = JSON.stringify(hd); assert(!/tài liệu (ANHK )?hạn chế/i.test(all), 'no restricted label'); assert(/sử dụng nội bộ cho Hội đồng/.test(all)); }
 assert(api('suaThanhVien', A, { u: 'lec', kichHoat: false }).ok); assert(!api('dangNhap', null, { u: 'lec', p: U[2].p }).ok);
 assert(!api('xoaThanhVien', A, { u: 'nva' }).ok);
 for (let i = 0; i < 5; i++) api('dangNhap', null, { u: 'ttb', p: 'x' });

@@ -17,7 +17,7 @@ var HEAD = {
   DanhGia: ['Khóa (Tài khoản|Kịch bản)', 'Tài khoản (Tên đăng nhập)', 'Họ tên (Thành viên Hội đồng)', 'Kịch bản (Mã ID)',
     'Trạng thái (Nháp / Hoàn thành)', 'Tình trạng đặc biệt (Không áp dụng / Chưa đủ căn cứ)'].concat(COT.map(function (c) { return c; })).concat(['Cập nhật (Thời điểm lưu)']),
   ThanhVien: ['Tài khoản (Tên đăng nhập)', 'Họ tên (Thành viên Hội đồng)', 'Chức vụ, đơn vị (Nơi công tác)', 'Đơn vị chuyên môn (Theo sheet PhanCong)',
-    'Vai trò (admin / member)', 'Muối (Dùng để băm mật khẩu)', 'Băm mật khẩu (SHA-256)', 'Kích hoạt (TRUE = được đăng nhập)', 'Ngày tạo (Thời điểm)', 'Đăng nhập gần nhất (Thời điểm)'],
+    'Vai trò (admin / member)', 'Muối (Dùng để băm mật khẩu)', 'Băm mật khẩu (SHA-256)', 'Kích hoạt (TRUE = được đăng nhập)', 'Ngày tạo (Thời điểm)', 'Đăng nhập gần nhất (Thời điểm)', 'Phải đổi mật khẩu (TRUE = bắt buộc đổi khi đăng nhập)'],
   NhatKy: ['Thời điểm (Ngày giờ)', 'Tài khoản (Người thực hiện)', 'Hành động (Nội dung)']
 };
 var TT_DB = ['Không áp dụng', 'Chưa đủ căn cứ'];
@@ -44,13 +44,14 @@ function xuLy_(a, token, p) {
     if (a === 'dangNhap') return ok_(dangNhap_(p.u, p.p));
     var s = phien_(token);
     if (!s) return { ok: false, hetPhien: true, loi: 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.' };
+    if (s.doiMK && ['dangXuat', 'khoiDong', 'doiMatKhau'].indexOf(a) < 0) return { ok: false, doiMK: true, loi: 'Bạn cần đổi mật khẩu lần đầu trước khi sử dụng ứng dụng.' };
     var M = {
       dangXuat: function () { CacheService.getScriptCache().remove('tok_' + token); return true; },
       khoiDong: function () { return khoiDong_(s); },
       huongDan: function () { return dsHuongDan_(); },
       layPhieu: function () { return layPhieu_(s.u, p.id); },
       luuPhieu: function () { return luuPhieu_(s, p); },
-      doiMatKhau: function () { return doiMatKhau_(s, p.cu, p.moi); }
+      doiMatKhau: function () { return doiMatKhau_(s, p.cu, p.moi, token); }
     };
     var AD = {
       dsThanhVien: function () { return dsThanhVien_(); },
@@ -168,7 +169,11 @@ function xoaCache_() { var c = CacheService.getScriptCache(), k = c.get('nen_k')
 function traMT_(d, c) { var N = nen_(), r = N.maTran[d], i = N.muc.indexOf(c); return r && i >= 0 ? r[i] : ''; }
 
 function dsHuongDan_() {
-  return rows_('HuongDan').filter(function (r) { return r[1]; }).map(function (r) { return { tieuDe: str_(r[1]), noiDung: str_(r[2]), loai: str_(r[3]) || 'Trích theo cột' }; });
+  return rows_('HuongDan').filter(function (r) { return r[1]; }).map(function (r) { return { tieuDe: noiBo_(str_(r[1])), noiDung: noiBo_(str_(r[2])), loai: str_(r[3]) || 'Trích theo cột' }; });
+}
+/** Thay cách gọi "tài liệu (ANHK) hạn chế" bằng cụm từ thống nhất của ứng dụng. */
+function noiBo_(s) {
+  return s.replace(/\(\s*tài liệu (ANHK )?hạn chế\s*\)/gi, '(tài liệu sử dụng nội bộ cho Hội đồng)').replace(/tài liệu (ANHK )?hạn chế/gi, 'tài liệu sử dụng nội bộ cho Hội đồng');
 }
 
 /* ============================ XÁC THỰC ============================ */
@@ -177,11 +182,13 @@ function bam_(salt, pw) {
   for (var i = 0; i < CFG.VONG_BAM; i++) v = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, v + salt, Utilities.Charset.UTF_8));
   return v;
 }
+/** Mật khẩu lần đầu chung cho tài khoản mới, đặt ở sheet CauHinh (khóa MAT_KHAU_LAN_DAU). Không gửi ra giao diện thành viên. */
+function mkLanDau_() { var v = ''; rows_('CauHinh').forEach(function (r) { if (str_(r[0]).trim() === 'MAT_KHAU_LAN_DAU') v = str_(r[1]).trim(); }); return v.length >= 8 ? v : ''; }
 function muoi_() { return Utilities.getUuid().replace(/-/g, ''); }
 function docTV_() {
   return rows_('ThanhVien').map(function (r, i) {
     return { dong: i + 2, u: str_(r[0]).toLowerCase().trim(), hoTen: str_(r[1]), donVi: str_(r[2]), chuyenMon: str_(r[3]), role: str_(r[4]) === 'admin' ? 'admin' : 'member',
-      muoi: str_(r[5]), bam: str_(r[6]), kichHoat: r[7] === true || r[7] === 'TRUE', ngayTao: r[8], lanCuoi: r[9] };
+      muoi: str_(r[5]), bam: str_(r[6]), kichHoat: r[7] === true || r[7] === 'TRUE', ngayTao: r[8], lanCuoi: r[9], doiMK: r[10] === true || r[10] === 'TRUE' };
   }).filter(function (x) { return x.u; });
 }
 function timTV_(u) { u = str_(u).toLowerCase().trim(); return docTV_().filter(function (x) { return x.u === u; })[0] || null; }
@@ -202,7 +209,7 @@ function dangNhap_(u, p) {
   c.remove(kSai);
   sh_('ThanhVien').getRange(tv.dong, 10).setValue(new Date());
   var token = Utilities.getUuid() + muoi_().slice(0, 12);
-  var s = { u: tv.u, role: tv.role, hoTen: tv.hoTen, donVi: tv.donVi, chuyenMon: tv.chuyenMon };
+  var s = { u: tv.u, role: tv.role, hoTen: tv.hoTen, donVi: tv.donVi, chuyenMon: tv.chuyenMon, doiMK: tv.doiMK && tv.role !== 'admin' };
   c.put('tok_' + token, JSON.stringify(s), CFG.PHIEN_GIAY);
   ghiNhatKy_(u, 'Đăng nhập');
   return { token: token, user: s };
@@ -214,12 +221,15 @@ function phien_(token) {
   c.put('tok_' + token, v, CFG.PHIEN_GIAY);
   return JSON.parse(v);
 }
-function doiMatKhau_(s, cu, moi) {
+function doiMatKhau_(s, cu, moi, token) {
   if (!moi || str_(moi).length < 8) throw new Error('Mật khẩu mới phải có ít nhất 8 ký tự.');
+  if (str_(moi) === str_(cu) || (mkLanDau_() && str_(moi) === mkLanDau_())) throw new Error('Mật khẩu mới phải khác mật khẩu hiện tại và mật khẩu lần đầu.');
   var tv = timTV_(s.u);
   if (!tv || bam_(tv.muoi, cu) !== tv.bam) throw new Error('Mật khẩu hiện tại không đúng.');
   var salt = muoi_();
-  sh_('ThanhVien').getRange(tv.dong, 6, 1, 2).setValues([[salt, bam_(salt, moi)]]);
+  var sh = sh_('ThanhVien'); sh.getRange(tv.dong, 6, 1, 2).setValues([[salt, bam_(salt, moi)]]);
+  if (tv.doiMK) sh.getRange(tv.dong, 11).setValue(false);
+  if (token && s.doiMK) { s.doiMK = false; CacheService.getScriptCache().put('tok_' + token, JSON.stringify(s), CFG.PHIEN_GIAY); }
   ghiNhatKy_(s.u, 'Đổi mật khẩu');
   return true;
 }
@@ -241,8 +251,9 @@ function taoThanhVien_(d) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (timTV_(u)) throw new Error('Tên đăng nhập "' + u + '" đã tồn tại.');
-    var pw = str_(d.p).length >= 8 ? str_(d.p) : taoMK_(), salt = muoi_();
-    sh_('ThanhVien').appendRow([u, str_(d.hoTen).slice(0, 120), str_(d.donVi).slice(0, 200), str_(d.chuyenMon).slice(0, 200), 'member', salt, bam_(salt, pw), true, new Date(), '']);
+    var pw = str_(d.p).length >= 8 ? str_(d.p) : (mkLanDau_() || taoMK_()), salt = muoi_(), sh = sh_('ThanhVien');
+    if (!sh.getRange(1, 11).getValue()) sh.getRange(1, 11).setValue(HEAD.ThanhVien[10]);
+    sh.appendRow([u, str_(d.hoTen).slice(0, 120), str_(d.donVi).slice(0, 200), str_(d.chuyenMon).slice(0, 200), 'member', salt, bam_(salt, pw), true, new Date(), '', true]);
     ghiNhatKy_('admin', 'Tạo tài khoản ' + u);
     return { u: u, p: pw, hoTen: d.hoTen };
   } finally { lock.releaseLock(); }
@@ -259,8 +270,10 @@ function suaThanhVien_(d) {
 }
 function datLaiMatKhau_(u, p) {
   var tv = timTV_(u); if (!tv || tv.role === 'admin') throw new Error('Không tìm thấy tài khoản.');
-  var pw = str_(p).length >= 8 ? str_(p) : taoMK_(), salt = muoi_();
-  sh_('ThanhVien').getRange(tv.dong, 6, 1, 2).setValues([[salt, bam_(salt, pw)]]);
+  var pw = str_(p).length >= 8 ? str_(p) : (mkLanDau_() || taoMK_()), salt = muoi_(), sh = sh_('ThanhVien');
+  sh.getRange(tv.dong, 6, 1, 2).setValues([[salt, bam_(salt, pw)]]);
+  if (!sh.getRange(1, 11).getValue()) sh.getRange(1, 11).setValue(HEAD.ThanhVien[10]);
+  sh.getRange(tv.dong, 11).setValue(true);
   ghiNhatKy_('admin', 'Đặt lại mật khẩu ' + tv.u);
   return { u: tv.u, p: pw, hoTen: tv.hoTen };
 }
@@ -389,7 +402,7 @@ function xuatTongHop_(taiXuong) {
     ['• Với từng cột J (Mức khả năng xảy ra), O (Mức hậu quả), AA (Mức độ dễ bị tổn thương): ý kiến chênh nhau không quá 1 mức thì lấy mức đa số (hòa thì lấy mức cao hơn).'],
     ['• Chênh từ 2 mức trở lên: đánh dấu "Cần thảo luận"; mức ghi trong bảng là trung vị (đề xuất) để Hội đồng thảo luận, chốt.'],
     ['• Q (Rủi ro hiện có) = ma trận(J, O); AC (Rủi ro còn lại) = ma trận(Q, AA) – Mục 2.4.1.1 (Nguyên tắc xếp hạng) Hướng dẫn QLRR.'],
-    [''], ['Tài liệu có nội dung trích từ Hướng dẫn quản lý rủi ro ANHK (tài liệu ANHK hạn chế): quản lý, sao chụp, phân phối theo quy định về tài liệu ANHK hạn chế.']];
+    [''], ['Tài liệu sử dụng nội bộ cho Hội đồng.']];
   s0.getRange(1, 1, info.length, 1).setValues(info); s0.getRange('A1').setFontSize(14).setFontWeight('bold').setFontColor('#1d4ed8'); s0.setColumnWidth(1, 900);
 
   var pb = function (o) { return M.map(function (m) { return o[m]; }).join(' / '); };

@@ -34,6 +34,7 @@ sheet('CauHinh', ['Khóa (Mã cấu hình – không sửa)', 'Giá trị (Sửa
     ['TEN_DON_VI', 'Cảng hàng không Cà Mau', 'Tên đơn vị, cảng hiển thị trên ứng dụng và file tổng hợp'],
     ['KY_DANH_GIA', 'Đánh giá rủi ro ANHK cấp cảng – dịp Tết Đinh Mùi 2027', 'Tên đợt đánh giá'],
     ['HAN_HOAN_THANH', '', 'Hạn thành viên hoàn thành phiếu (ví dụ 20/12/2026)'],
+    ['MAT_KHAU_LAN_DAU', os.environ.get('FIRST_PW', ''), 'Mật khẩu lần đầu chung cho tài khoản mới tạo hoặc được đặt lại (ít nhất 8 ký tự). Thành viên bắt buộc đổi ở lần đăng nhập đầu. Chỉ quản trị viên xem được sheet này'],
     ['NGAY_KET_THUC', '25/12/2026', 'Ngày cuối cùng được dùng ứng dụng (dd/mm/yyyy). Sang 00:00 ngày hôm sau (giờ Việt Nam) ứng dụng tự ngắt với mọi tài khoản, kể cả quản trị; dữ liệu trong Sheet vẫn giữ nguyên'],
 ], [22, 60, 70])
 

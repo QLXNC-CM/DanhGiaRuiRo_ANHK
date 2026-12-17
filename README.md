@@ -10,7 +10,7 @@
 | Máy chủ (API) | Apps Script gắn với Google Sheet (`apps-script/Code.gs`) | Đăng nhập, phân quyền, lưu phiếu, tổng hợp, xuất file |
 | Dữ liệu | Google Sheet | Kịch bản, trường phiếu, ma trận, hướng dẫn, tài khoản, kết quả đánh giá, nhật ký |
 
-Vì toàn bộ dữ liệu nằm trong Google Sheet, kho GitHub có thể để công khai (GitHub Pages bản miễn phí yêu cầu kho công khai) mà không lộ tài liệu hạn chế.
+Vì toàn bộ dữ liệu nằm trong Google Sheet, kho GitHub có thể để công khai (GitHub Pages bản miễn phí yêu cầu kho công khai) mà không lộ tài liệu sử dụng nội bộ của Hội đồng.
 
 ## Các trang tính trong Google Sheet
 
@@ -46,6 +46,9 @@ Khi cập nhật `Code.gs`: Triển khai > Quản lý triển khai > chỉnh s�
 - Cảnh báo khi O (Mức hậu quả) thấp hơn mức cao nhất của K–N (các loại hậu quả).
 - Tổng hợp theo quy tắc mục 8 (quy trình Hội đồng): chênh lệch ≤ 1 mức lấy đa số (hòa lấy mức cao hơn); chênh lệch ≥ 2 mức đánh dấu "Cần thảo luận".
 - Quản trị viên: cấp, khóa, đặt lại mật khẩu tài khoản; theo dõi tiến độ; xuất Google Sheet và file Excel tổng hợp (có trang theo mẫu công cụ A08, cột A–AH).
+- **Mật khẩu lần đầu**: tài khoản mới tạo (hoặc được đặt lại) nhận mật khẩu lần đầu chung, đặt ở sheet `CauHinh`, khóa `MAT_KHAU_LAN_DAU` (không nằm trong mã nguồn). Thành viên bắt buộc đổi sang mật khẩu riêng ở lần đăng nhập đầu; trước khi đổi, máy chủ chặn mọi thao tác khác.
+- **Xem / ẩn mật khẩu**: mọi ô mật khẩu có nút hình con mắt.
+- **Cài lên màn hình chính**: nút trên trang đăng nhập và mục menu "Cài lên màn hình chính", hướng dẫn riêng cho iPhone/iPad (Safari) và Android (Chrome, có nút "Cài ngay" khi trình duyệt hỗ trợ).
 - **Tự ngắt**: dùng đến hết ngày 25/12/2026 (giờ Việt Nam). Từ 00:00 ngày 26/12/2026, máy chủ từ chối mọi thao tác của mọi tài khoản (kể cả quản trị) và giao diện hiện "Ứng dụng đã đóng". Dữ liệu trong Google Sheet vẫn giữ nguyên. Muốn đổi ngày, quản trị viên sửa khóa `NGAY_KET_THUC` trong sheet `CauHinh` rồi bấm Làm mới dữ liệu nền.
 - Giao diện sáng, dùng được trên điện thoại; trên máy tính có menu bên trái; có nút về đầu trang; tự giữ bản nháp trên máy khi mất mạng.
 
@@ -60,11 +63,11 @@ Khi cập nhật `Code.gs`: Triển khai > Quản lý triển khai > chỉnh s�
 
 ```bash
 # Tạo file dữ liệu khởi tạo (mật khẩu quản trị chỉ truyền qua biến môi trường)
-ADMIN_PW='...' python3 -I tools/build_seed.py <Danh_muc_L3.xlsx> <phieu.txt> <TL7_OCR.txt> <out.xlsx>
+ADMIN_PW='...' FIRST_PW='...' python3 -I tools/build_seed.py <Danh_muc_L3.xlsx> <phieu.txt> <TL7_OCR.txt> <out.xlsx>
 # Biểu tượng
 python3 tools/make_icons.py docs/icons
 # Kiểm thử logic và chạy thử giao diện (giả lập Apps Script)
 python3 -I tools/test/seed_to_json.py <out.xlsx> seed.json
-SEED=seed.json ADMIN_PW='...' node tools/test/logic.test.js
+SEED=seed.json ADMIN_PW='...' FIRST_PW='...' node tools/test/logic.test.js
 SEED=seed.json node tools/test/harness.js 8787   # mở http://localhost:8787
 ```

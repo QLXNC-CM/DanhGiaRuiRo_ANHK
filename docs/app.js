@@ -32,6 +32,9 @@ var ICON = {
   dl: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   shield: '<path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+  eye: '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-7 0-11-7-11-7a19.6 19.6 0 0 1 5.1-5.9M9.9 5.2A9.7 9.7 0 0 1 12 5c7 0 11 7 11 7a19.8 19.8 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/>',
   prev: '<path d="M15 18l-6-6 6-6"/>', next: '<path d="M9 18l6-6-6-6"/>'
 };
 function ic(n, s) { return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[n] + '</svg>'; }
@@ -46,6 +49,7 @@ function call(action, payload) {
       if (r && r.ok) return r.data;
       if (r && r.hetHan) { hienHetHan(r.loi); }
       if (r && r.hetPhien) { dangXuatLocal(); toast(r.loi, true); }
+      if (r && r.doiMK && S.user) { S.user.doiMK = true; go('taiKhoan'); }
       throw new Error((r && r.loi) || 'Lỗi không xác định');
     });
 }
@@ -118,7 +122,7 @@ function batDau() {
     $('#uName').textContent = S.user.hoTen; $('#uRole').textContent = S.user.role === 'admin' ? 'Quản trị viên' : (S.user.donVi || 'Thành viên Hội đồng');
     $('#uAva').textContent = S.user.role === 'admin' ? 'QT' : (S.user.hoTen || '?').trim().split(/\s+/).pop().charAt(0).toUpperCase();
     $('#topDonVi').textContent = S.ch.tenDonVi;
-    veNav(); go(S.user.role === 'admin' ? 'adTongQuan' : 'tongQuan');
+    veNav(); go(S.user.doiMK ? 'taiKhoan' : (S.user.role === 'admin' ? 'adTongQuan' : 'tongQuan'));
     var mn = mocNgat(S.ch.ngayKetThuc); clearInterval(S.hhT);
     if (mn) S.hhT = setInterval(function () { if (Date.now() >= mn) hienHetHan(); }, 60000);
   }).catch(function (e) { if (S.token) { toast(e.message, true); dangXuatLocal(); } }).then(function () { busy(false); });
@@ -138,7 +142,8 @@ function menuItems() {
     ['huongDan', 'Hướng dẫn QLRR', 'book'],
     ['h', 'Hệ thống'],
     ['adCaiDat', 'Cài đặt đợt đánh giá', 'gear'],
-    ['taiKhoan', 'Tài khoản', 'user']
+    ['taiKhoan', 'Tài khoản', 'user'],
+    ['caiUngDung', 'Cài lên màn hình chính', 'phone']
   ] : [
     ['h', 'Đánh giá'],
     ['tongQuan', 'Tổng quan', 'home'],
@@ -147,7 +152,8 @@ function menuItems() {
     ['maTran', 'Ma trận & thang đánh giá', 'grid'],
     ['huongDan', 'Hướng dẫn QLRR', 'book'],
     ['h', 'Cá nhân'],
-    ['taiKhoan', 'Tài khoản', 'user']
+    ['taiKhoan', 'Tài khoản', 'user'],
+    ['caiUngDung', 'Cài lên màn hình chính', 'phone']
   ];
   return m;
 }
@@ -168,6 +174,7 @@ document.addEventListener('click', function (e) {
   if (a) { e.preventDefault(); if (S.dirty && !confirm('Phiếu chưa lưu. Vẫn đăng xuất?')) return; S.dirty = false; call('dangXuat').catch(function () { }); dangXuatLocal(); }
 });
 function go(v, arg) {
+  if (S.user && S.user.doiMK && v !== 'taiKhoan') { toast('Vui lòng đổi mật khẩu lần đầu trước.', true); v = 'taiKhoan'; }
   if (S.dirty && !confirm('Phiếu có thay đổi chưa lưu. Rời trang?')) return;
   S.dirty = false;
   document.body.classList.remove('nav-open');
@@ -431,10 +438,10 @@ VIEWS.huongDan = function () {
     call('huongDan').then(function (d) { S.hd = d; if (S.view === 'huongDan') VIEWS.huongDan(); }).catch(function (e) { toast(e.message, true); });
     return;
   }
-  var LOAI = [['Cách đánh giá', 'Cách đánh giá'], ['Trích theo cột', 'Trích theo cột của phiếu'], ['Toàn văn', 'Toàn văn Tài liệu 7']];
+  var LOAI = [['Cách đánh giá', 'Cách đánh giá'], ['Trích theo cột', 'Trích theo cột của phiếu'], ['Toàn văn', 'Toàn văn hướng dẫn']];
   S.hdLoai = S.hdLoai || 'Cách đánh giá';
-  var h = '<div class="page-h"><div><h1>Hướng dẫn quản lý rủi ro ANHK</h1><p>Cách Hội đồng đánh giá, trích các mục công cụ Cục A08 dẫn chiếu và toàn văn Tài liệu 7 (Hướng dẫn quản lý rủi ro ANHK)</p></div></div>' +
-    '<div class="restricted">' + ic('lock', 18) + 'Tài liệu ANHK hạn chế – không sao chụp, chia sẻ ra ngoài Hội đồng.</div>' +
+  var h = '<div class="page-h"><div><h1>Hướng dẫn quản lý rủi ro ANHK</h1><p>Cách Hội đồng đánh giá, trích các mục công cụ Cục A08 dẫn chiếu và toàn văn Hướng dẫn quản lý rủi ro ANHK</p></div></div>' +
+    '<div class="restricted">' + ic('lock', 18) + 'Tài liệu sử dụng nội bộ cho Hội đồng.</div>' +
     '<div class="toolbar"><div class="seg" id="hdSeg" style="flex-wrap:wrap">' + LOAI.map(function (x) { return '<button data-l="' + x[0] + '" class="' + (S.hdLoai === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
   if (S.hdLoai === 'Toàn văn') h += '<div class="alert alert-warn">Toàn văn được nhận dạng chữ tự động từ bản quét, có thể sai chính tả hoặc vỡ bảng biểu. Khi trích dẫn chính thức, đối chiếu bản PDF gốc.</div>';
   var ds = S.hd.filter(function (x) { return x.loai === S.hdLoai; });
@@ -456,14 +463,15 @@ VIEWS.huongDan = function () {
 /* ---------- TÀI KHOẢN ---------- */
 VIEWS.taiKhoan = function () {
   $('#main').innerHTML = '<div class="page-h"><div><h1>Tài khoản</h1><p>' + esc(S.user.hoTen) + ' · ' + esc(S.user.u) + '</p></div></div>' +
-    '<div class="card" style="max-width:520px"><h3 style="margin:0 0 6px">Đổi mật khẩu</h3><p class="muted small">Mật khẩu mới ít nhất 8 ký tự. Không dùng chung với tài khoản khác.</p>' +
+    (S.user.doiMK ? '<div class="alert alert-warn" style="max-width:520px"><b>Lần đăng nhập đầu tiên.</b> Bạn cần đổi mật khẩu lần đầu (do quản trị viên cấp) thành mật khẩu của riêng mình trước khi chấm phiếu.</div>' : '') +
+    '<div class="card" style="max-width:520px"><h3 style="margin:0 0 6px">Đổi mật khẩu</h3><p class="muted small">Mật khẩu mới ít nhất 8 ký tự, khác mật khẩu lần đầu. Không dùng chung với tài khoản khác.</p>' +
     '<div class="field"><label>Mật khẩu hiện tại</label><input class="input" type="password" id="pw0" autocomplete="current-password"></div>' +
     '<div class="field"><label>Mật khẩu mới</label><input class="input" type="password" id="pw1" autocomplete="new-password"></div>' +
     '<div class="field"><label>Nhập lại mật khẩu mới</label><input class="input" type="password" id="pw2" autocomplete="new-password"></div>' +
     '<button class="btn btn-pri" id="bPw">Đổi mật khẩu</button></div>';
   $('#bPw').onclick = function () {
     if ($('#pw1').value !== $('#pw2').value) return toast('Mật khẩu nhập lại không khớp.', true);
-    busy(true); call('doiMatKhau', { cu: $('#pw0').value, moi: $('#pw1').value }).then(function () { toast('Đã đổi mật khẩu.'); $$('#main input').forEach(function (i) { i.value = ''; }); })
+    busy(true); call('doiMatKhau', { cu: $('#pw0').value, moi: $('#pw1').value }).then(function () { toast('Đã đổi mật khẩu.'); $$('#main input').forEach(function (i) { i.value = ''; }); if (S.user.doiMK) { S.user.doiMK = false; go(S.user.role === 'admin' ? 'adTongQuan' : 'tongQuan'); } })
       .catch(function (e) { toast(e.message, true); }).then(function () { busy(false); });
   };
 };
@@ -493,12 +501,12 @@ VIEWS.adTongQuan = function () {
 
 VIEWS.adThanhVien = function () {
   $('#main').innerHTML = '<div class="page-h"><div><h1>Thành viên Hội đồng</h1><p>Tạo tài khoản, đặt lại mật khẩu, khóa tài khoản</p></div></div>' +
-    '<div class="grid" style="grid-template-columns:minmax(0,360px) minmax(0,1fr)" id="tvGrid"><div class="card"><h3 style="margin:0 0 6px">Tạo tài khoản mới</h3><p class="muted small">Để trống mật khẩu để hệ thống tự tạo mật khẩu mạnh.</p>' +
+    '<div class="grid" style="grid-template-columns:minmax(0,360px) minmax(0,1fr)" id="tvGrid"><div class="card"><h3 style="margin:0 0 6px">Tạo tài khoản mới</h3><p class="muted small">Để trống mật khẩu thì tài khoản nhận mật khẩu lần đầu chung (đặt ở sheet CauHinh). Thành viên bắt buộc đổi mật khẩu khi đăng nhập lần đầu.</p>' +
     '<div class="field"><label>Họ tên (Thành viên Hội đồng)</label><input class="input" id="nHoTen" placeholder="Nguyễn Văn A"></div>' +
     '<div class="field"><label>Chức vụ, đơn vị (Nơi công tác)</label><input class="input" id="nDonVi" placeholder="Đội ANHK – CHK"></div>' +
     '<div class="field"><label>Đơn vị chuyên môn (Theo phân công rà soát, mục 7)</label><select class="input" id="nCM"><option value="">– Không chọn –</option>' + (S.pc || []).map(function (x) { return '<option>' + esc(x.donVi) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label>Tên đăng nhập (chữ không dấu, số, dấu chấm)</label><input class="input" id="nU" placeholder="nguyenvana" autocapitalize="off"></div>' +
-    '<div class="field"><label>Mật khẩu ban đầu (tùy chọn, ít nhất 8 ký tự)</label><input class="input" id="nP" placeholder="Tự tạo nếu để trống"></div>' +
+    '<div class="field"><label>Mật khẩu ban đầu (tùy chọn, ít nhất 8 ký tự)</label><input class="input" id="nP" placeholder="Để trống: dùng mật khẩu lần đầu chung"></div>' +
     '<button class="btn btn-pri btn-block" id="bTao">' + ic('users', 18) + 'Tạo tài khoản</button></div><div class="card" style="padding:0;overflow:hidden"><div id="tvList"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div></div>';
   if (window.innerWidth < 900) $('#tvGrid').style.gridTemplateColumns = '1fr';
   $('#nHoTen').oninput = function () {
@@ -516,8 +524,8 @@ VIEWS.adThanhVien = function () {
   veDsTV();
 };
 function hienMatKhau(r, tieuDe) {
-  var txt = 'Ứng dụng đánh giá rủi ro ANHK\nHọ tên: ' + r.hoTen + '\nTên đăng nhập: ' + r.u + '\nMật khẩu: ' + r.p + '\n(Đổi mật khẩu sau khi đăng nhập lần đầu)';
-  var m = modal('<h3>' + tieuDe + '</h3><p class="muted small">Mật khẩu chỉ hiển thị một lần. Gửi trực tiếp cho thành viên qua kênh nội bộ.</p><div class="cred" id="credTxt">' + esc(txt) + '</div>' +
+  var txt = 'Ứng dụng đánh giá rủi ro ANHK\nHọ tên: ' + r.hoTen + '\nTên đăng nhập: ' + r.u + '\nMật khẩu lần đầu: ' + r.p + '\n(Bắt buộc đổi mật khẩu khi đăng nhập lần đầu)' + (location.protocol === 'https:' ? '\nĐịa chỉ: ' + location.href.split('#')[0].split('?')[0] : '');
+  var m = modal('<h3>' + tieuDe + '</h3><p class="muted small">Gửi trực tiếp cho thành viên qua kênh nội bộ.</p><div class="cred" id="credTxt">' + esc(txt) + '</div>' +
     '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" id="bCopy">Sao chép</button><button class="btn btn-pri" data-close>Đã ghi lại</button></div>');
   $('#bCopy', m).onclick = function () {
     var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
@@ -611,5 +619,81 @@ VIEWS.adCaiDat = function () {
 
 /* ====================== CHẠY ====================== */
 batDau();
+/* ====================== XEM / ẨN MẬT KHẨU ====================== */
+function ganMatKhau(root) {
+  (root || document).querySelectorAll('input[type="password"]:not([data-pw])').forEach(function (inp) {
+    inp.setAttribute('data-pw', '1');
+    var w = document.createElement('div'); w.className = 'pw-wrap';
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-eye'; b.title = 'Hiện mật khẩu'; b.setAttribute('aria-label', b.title);
+    b.innerHTML = ic('eye', 20); w.appendChild(b);
+    b.onclick = function () {
+      var an = inp.type === 'password'; inp.type = an ? 'text' : 'password';
+      b.innerHTML = ic(an ? 'eyeOff' : 'eye', 20); b.title = an ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'; b.setAttribute('aria-label', b.title);
+      inp.focus();
+    };
+  });
+}
+new MutationObserver(function () { ganMatKhau(); }).observe(document.body, { childList: true, subtree: true });
+ganMatKhau();
+
+/* ====================== CÀI LÊN MÀN HÌNH CHÍNH ====================== */
+var nhacCai = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); nhacCai = e; var b = document.getElementById('bCaiNgay'); if (b) b.classList.remove('hidden'); });
+window.addEventListener('appinstalled', function () { nhacCai = null; toast('Đã cài ứng dụng lên màn hình chính.'); });
+function laIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function daCai() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function htmlCaiApp() {
+  var ios = laIOS(), url = location.href.split('#')[0].split('?')[0];
+  var buoc = function (arr) { return '<ol class="steps">' + arr.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; };
+  var hIOS = buoc([
+    'Mở địa chỉ ứng dụng bằng trình duyệt <b>Safari</b>.',
+    'Bấm nút <b>Chia sẻ</b> <span class="kbd">⬆︎</span> (ô vuông có mũi tên đi lên) ở thanh dưới cùng. Trên iPad, nút này ở góc trên bên phải.',
+    'Kéo danh sách xuống, chọn <b>Thêm vào MH chính</b> (Add to Home Screen).',
+    'Giữ tên <b>ĐGRR ANHK</b>, bấm <b>Thêm</b> ở góc trên bên phải.',
+    'Biểu tượng chiếc khiên xanh xuất hiện trên màn hình chính. Từ nay mở ứng dụng từ biểu tượng này.'
+  ]) + '<p class="muted small">Từ iOS 16.4, Chrome và Edge trên iPhone cũng có mục <b>Thêm vào MH chính</b> trong nút Chia sẻ.</p>';
+  var hAnd = '<button class="btn btn-pri hidden" id="bCaiNgay" type="button" style="margin-bottom:12px">' + ic('dl', 18) + ' Cài ngay</button>' + buoc([
+    'Mở địa chỉ ứng dụng bằng trình duyệt <b>Chrome</b>.',
+    'Nếu thấy nút <b>Cài ngay</b> ở trên hoặc thông báo <b>Cài đặt ứng dụng</b> ở cuối màn hình, bấm vào đó.',
+    'Nếu không thấy: bấm nút <b>⋮</b> (ba chấm) ở góc trên bên phải, chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.',
+    'Bấm <b>Cài đặt</b> (hoặc <b>Thêm</b>) để xác nhận.',
+    'Biểu tượng chiếc khiên xanh xuất hiện trên màn hình chính và trong danh sách ứng dụng.'
+  ]) + '<p class="muted small">Samsung Internet: bấm <b>≡</b>, chọn <b>Thêm trang vào</b>, rồi <b>Màn hình chờ</b>. Cốc Cốc: bấm <b>⋮</b>, chọn <b>Thêm vào màn hình chính</b>.</p>';
+  return '<div class="install">' +
+    (daCai() ? '<div class="alert alert-ok">Bạn đang mở ứng dụng từ biểu tượng trên màn hình chính, nghĩa là đã cài xong.</div>' : '') +
+    '<p class="muted">Cài ứng dụng để mở nhanh như ứng dụng thật, không cần nhớ địa chỉ, không tốn dung lượng và không cần kho ứng dụng.</p>' +
+    '<div class="field"><label>Địa chỉ ứng dụng</label><div class="pw-wrap"><input class="input" readonly value="' + esc(url) + '" id="caiUrl"><button class="pw-eye" type="button" id="bCopyUrl" title="Sao chép địa chỉ">' + ic('file', 18) + '</button></div></div>' +
+    '<div class="os-tabs" id="caiSeg"><button type="button" data-os="ios"' + (ios ? ' class="on"' : '') + '>iPhone / iPad (iOS)</button><button type="button" data-os="and"' + (ios ? '' : ' class="on"') + '>Android</button></div>' +
+    '<div data-os-p="ios"' + (ios ? '' : ' class="hidden"') + '>' + hIOS + '</div>' +
+    '<div data-os-p="and"' + (ios ? ' class="hidden"' : '') + '>' + hAnd + '</div></div>';
+}
+function ganCaiApp(root) {
+  var q = function (s) { return root.querySelector(s); }, qa = function (s) { return Array.prototype.slice.call(root.querySelectorAll(s)); };
+  qa('#caiSeg button').forEach(function (b) {
+    b.onclick = function () {
+      qa('#caiSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      qa('[data-os-p]').forEach(function (p) { p.classList.toggle('hidden', p.getAttribute('data-os-p') !== b.dataset.os); });
+    };
+  });
+  var bc = q('#bCaiNgay');
+  if (bc) { if (nhacCai) bc.classList.remove('hidden'); bc.onclick = function () { if (!nhacCai) return; nhacCai.prompt(); nhacCai.userChoice.then(function () { nhacCai = null; bc.classList.add('hidden'); }); }; }
+  var cp = q('#bCopyUrl');
+  if (cp) cp.onclick = function () {
+    var i = q('#caiUrl'); i.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(function () { document.execCommand('copy'); }).then(function () { toast('Đã sao chép địa chỉ.'); });
+  };
+}
+VIEWS.caiUngDung = function () {
+  var m = document.getElementById('main');
+  m.innerHTML = '<div class="page-h"><div><h1>Cài lên màn hình chính</h1><p>Thêm biểu tượng ứng dụng vào điện thoại iPhone và Android.</p></div></div><div class="card" style="max-width:720px">' + htmlCaiApp() + '</div>';
+  ganCaiApp(m);
+};
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('#btnCaiApp')) return;
+  var m = modal('<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Cài lên màn hình chính</h3><button class="btn btn-ghost" data-close type="button">Đóng</button></div>' + htmlCaiApp());
+  ganCaiApp(m);
+});
+
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
 })();

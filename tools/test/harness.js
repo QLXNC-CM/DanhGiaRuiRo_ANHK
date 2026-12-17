@@ -10,6 +10,7 @@ class Range {
   getValues() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) { const v = (this.sh.d[this.r - 1 + i] || [])[this.c - 1 + j]; row.push(v === undefined || v === null ? '' : v); } o.push(row); } return o; }
   setValues(v) { v.forEach((row, i) => row.forEach((x, j) => { const R = this.r - 1 + i; while (this.sh.d.length <= R) this.sh.d.push([]); this.sh.d[R][this.c - 1 + j] = x; })); return this; }
   setValue(x) { return this.setValues([[x]]); }
+  getValue() { return this.getValues()[0][0]; }
   getRow() { return this.r; }
   createTextFinder(t) { const sh = this.sh, c = this.c; return { matchEntireCell() { return this; }, findNext() { const i = sh.d.findIndex(r => String(r[c - 1]) === t); return i >= 0 ? new Range(sh, i + 1, c, 1, 1) : null; } }; }
 }
