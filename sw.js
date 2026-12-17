@@ -1,6 +1,6 @@
 /* Service worker: chỉ lưu đệm vỏ giao diện để cài lên màn hình chính và mở nhanh.
    Không lưu đệm dữ liệu: mọi yêu cầu tới Apps Script đi thẳng ra mạng. */
-const VER = 'dgrr-v3';
+const VER = 'dgrr-v4';
 const SHELL = ['./', 'index.html', 'app.css?v=2', 'app.js?v=2', 'config.js?v=2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
