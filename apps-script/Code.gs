@@ -25,17 +25,18 @@ var TT_DB = ['Không áp dụng', 'Chưa đủ căn cứ'];
 var NGAY_KET_THUC_MAC_DINH = '25/12/2026';
 // Ngưỡng thống nhất do Hội đồng chọn (17/12/2026): từ 2/3 thành viên cùng mức. Sửa ở sheet CauHinh, khóa TY_LE_THONG_NHAT (để trống ô giá trị = quy tắc 1 mức).
 var TY_LE_MAC_DINH = '2/3';
-// Mức bắt buộc mặc định của từng trường (sửa được ở sheet TruongPhieu, cột "Mức bắt buộc").
-//  Bắt buộc        : phải có khi bấm "Hoàn thành" (căn cứ và 3 quyết định J, O, AA).
-//  Sau thống nhất  : bổ sung sau khi Hội đồng thống nhất mức (AD, AE, AF, AG).
-//  Không bắt buộc  : F, H chỉ dùng cho thang có trọng số; AH bắt buộc theo tình huống.
-var BAT_BUOC_MAC_DINH = { E: 1, G: 1, I: 1, J: 1, K: 1, L: 1, M: 1, N: 1, O: 1, R: 1, S: 1, T: 1, U: 1, V: 1, W: 1, X: 1, Y: 1, Z: 1, AA: 1, AD: 2, AE: 2, AF: 2, AG: 2 };
+// Mức bắt buộc mặc định của từng trường (sửa được ở sheet TruongPhieu, cột "Mức bắt buộc"). Hội đồng chọn 17/12/2026:
+//  Bắt buộc        : thành viên phải chọn khi bấm "Hoàn thành": J (Mức khả năng xảy ra), O (Mức hậu quả), AA (Mức độ dễ bị tổn thương).
+//  Thư ký biên tập : thành viên ghi ý kiến, căn cứ nếu có (không bắt buộc); thư ký biên tập theo kết luận của Hội đồng.
+//  Không bắt buộc  : F, H (điểm tham khảo, chỉ dùng cho thang có trọng số).
+//  AH (Ghi chú, căn cứ) bắt buộc khi phiếu "Không áp dụng", "Chưa đủ căn cứ" hoặc có điều chỉnh AD.
+var BAT_BUOC_MAC_DINH = { J: 1, O: 1, AA: 1, E: 2, G: 2, I: 2, K: 2, L: 2, M: 2, N: 2, R: 2, S: 2, T: 2, U: 2, V: 2, W: 2, X: 2, Y: 2, Z: 2, AD: 2, AE: 2, AF: 2, AG: 2, AH: 2 };
 function mucBatBuoc_(col, v) {
   v = str_(v).trim().toLowerCase();
   if (/^bắt buộc/.test(v)) return 'Bắt buộc';
-  if (/sau/.test(v)) return 'Sau thống nhất';
+  if (/sau|thư ký/.test(v)) return 'Thư ký biên tập';
   if (/^không/.test(v)) return 'Không bắt buộc';
-  return BAT_BUOC_MAC_DINH[col] === 1 ? 'Bắt buộc' : BAT_BUOC_MAC_DINH[col] === 2 ? 'Sau thống nhất' : 'Không bắt buộc';
+  return BAT_BUOC_MAC_DINH[col] === 1 ? 'Bắt buộc' : BAT_BUOC_MAC_DINH[col] === 2 ? 'Thư ký biên tập' : 'Không bắt buộc';
 }
 
 /* ============================ CỔNG VÀO ============================ */
@@ -350,8 +351,7 @@ function luuPhieu_(s, p) {
   if (xong) {
     if (ttdb && !v.AH) throw new Error('Kịch bản "' + ttdb + '": ghi lý do ở Cột AH (Ghi chú, căn cứ).');
     if (!ttdb) {
-      var cm = (N.phanCong.filter(function (x) { return x.donVi === s.chuyenMon; })[0] || { cot: [] }).cot;
-      var thieu = []; COT.forEach(function (c) { var f = hopLe[c]; if (f && f.batBuoc === 'Bắt buộc' && (f.quyetDinh || !cm.length || cm.indexOf(c) >= 0) && !v[c]) thieu.push('Cột ' + c + ' (' + f.ngan + ')'); });
+      var thieu = []; COT.forEach(function (c) { var f = hopLe[c]; if (f && f.batBuoc === 'Bắt buộc' && !v[c]) thieu.push('Cột ' + c + ' (' + f.ngan + ')'); });
       if (thieu.length) throw new Error('Còn thiếu ' + thieu.length + ' thông tin bắt buộc: ' + thieu.join(', ') + '.');
     }
     if (v.AD && !v.AH) throw new Error('Đã chọn Cột AD (Rủi ro còn lại – điều chỉnh): ghi lý do ở Cột AH (Ghi chú, căn cứ).');

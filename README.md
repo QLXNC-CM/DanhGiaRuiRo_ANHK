@@ -40,6 +40,7 @@ Khi cập nhật `Code.gs`: Triển khai > Quản lý triển khai > chỉnh s�
 
 ## Chức năng chính
 
+- Mỗi kịch bản, thành viên chỉ bắt buộc chọn 3 ô J (Mức khả năng xảy ra), O (Mức hậu quả), AA (Mức độ dễ bị tổn thương); các ô còn lại ghi ý kiến, căn cứ nếu có để thư ký biên tập theo kết luận của Hội đồng.
 - Thành viên chấm từng kịch bản theo các cột của công cụ, mỗi ô đều ghi rõ nội dung, ví dụ "J (Mức khả năng xảy ra)". Hệ thống tự tính Q (Rủi ro hiện có) và AC (Rủi ro còn lại).
 - Có giải thích T (khả năng), C (hậu quả), V (dễ bị tổn thương), R (rủi ro); đánh dấu "Chuyên môn của bạn" theo phân công mục 7 và bộ lọc chỉ hiện cột chuyên môn cùng 3 quyết định.
 - Tình trạng đặc biệt: "Không áp dụng" hoặc "Chưa đủ căn cứ" (bắt buộc ghi lý do ở AH (Ghi chú)).

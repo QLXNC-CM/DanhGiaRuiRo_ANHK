@@ -365,7 +365,7 @@ function veTruong(f, k, ro) {
   var c = f.col, val = P.v[c] || '', qd = f.quyetDinh;
   var tyN = { text: 'Nhập nội dung', chon: 'Chọn 01 mức', auto: 'Hệ thống tự tính', san: 'Đã điền sẵn' }[f.loai] || '';
   var h = '<div class="fld' + (qd ? ' qd' : '') + (laCM(c) ? ' cm' : '') + '" data-f="' + c + '"><div class="fld-h"><span class="colk">Cột ' + c + '</span><span class="nm">' + esc(f.nhan) + '</span>' +
-    (qd ? '<span class="ty ty-qd">Quyết định – vào công thức</span>' : '<span class="ty ty-' + f.loai + '">' + tyN + '</span>') + (bbToi(c) ? '<span class="ty ty-bb">* Bắt buộc</span>' : f.batBuoc === 'Sau thống nhất' ? '<span class="ty ty-st">Bổ sung sau khi thống nhất mức</span>' : '') +
+    (qd ? '<span class="ty ty-qd">Quyết định – vào công thức</span>' : '<span class="ty ty-' + f.loai + '">' + tyN + '</span>') + (bbToi(c) ? '<span class="ty ty-bb">* Bắt buộc</span>' : f.batBuoc === 'Thư ký biên tập' ? '<span class="ty ty-st">Không bắt buộc · thư ký biên tập theo kết luận</span>' : '') +
       (laCM(c) ? '<span class="ty ty-cm">Chuyên môn của bạn</span>' : '') + '</div>';
   if (f.goiY) h += '<p class="hint">' + esc(f.goiY) + '</p>';
   if (f.loai === 'san' || f.loai === 'auto') {
@@ -405,7 +405,7 @@ function capNhatKQ() {
   if (m) m.innerHTML = miss.length ? '<b style="color:#b91c1c">Còn thiếu ' + miss.length + ' thông tin bắt buộc:</b> ' + miss.map(nhanCot).join(', ') + '.' : (P.ttdb ? 'Phiếu ở tình trạng "' + esc(P.ttdb) + '". ' + (P.v.AH ? '✓ Đã ghi lý do.' : '') : '✓ Đã đủ thông tin bắt buộc.');
   var th = $('#ttHelp'); if (th) th.innerHTML = P.ttdb === 'Không áp dụng' ? 'Đã ẩn các phần không cần thiết. Chỉ bắt buộc ghi lý do ở ' + nhanCot('AH') + ', ví dụ "KHÔNG ÁP DỤNG – cảng không khai thác hàng hóa".'
     : P.ttdb === 'Chưa đủ căn cứ' ? 'Bỏ trống ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + '. Bắt buộc ghi ở ' + nhanCot('AH') + ' còn thiếu thông tin gì, cần đơn vị nào cung cấp. Các căn cứ đã có vẫn nên ghi lại.'
-    : 'Đánh giá bình thường: phải có các thông tin đánh dấu "* Bắt buộc" (3 quyết định và các cột thuộc chuyên môn của bạn) mới bấm Hoàn thành được. Các ô "Bổ sung sau khi thống nhất mức" có thể để trống.';
+    : 'Đánh giá bình thường: chỉ bắt buộc chọn 3 ô ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + '. Các ô khác ghi ý kiến, căn cứ nếu có (nhất là cột thuộc chuyên môn của bạn); thư ký sẽ biên tập theo kết luận của Hội đồng.';
   var w = $('#rWarn'); if (w) w.textContent = canhBao();
   ['J', 'O', 'AA', 'AD'].forEach(function (c) { var el = $('.fld[data-f="' + c + '"]'); if (el) el.classList.toggle('dis', !!P.ttdb); });
 }
@@ -414,7 +414,7 @@ function thieuBB() {
   return Object.keys(FM).filter(function (c) { return bbToi(c) && !String(P.v[c] || '').trim(); });
 }
 /* Bắt buộc với thành viên này: 3 quyết định + trường bắt buộc thuộc chuyên môn được phân công (Mục 7); chưa phân công thì mọi trường bắt buộc. */
-function bbToi(c) { var f = FM[c]; return !!f && f.batBuoc === 'Bắt buộc' && (f.quyetDinh || !(S.cm && S.cm.length) || laCM(c)); }
+function bbToi(c) { var f = FM[c]; return !!f && f.batBuoc === 'Bắt buộc'; }
 function luu(tt) {
   $$('.fld.miss').forEach(function (e) { e.classList.remove('miss'); });
   if (tt === 'Hoàn thành') {

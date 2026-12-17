@@ -101,13 +101,13 @@ for f in fields:
     if f['col'] in HINT: f['hint'] = HINT[f['col']]
 rows = [[SEC_TITLE[f['sec']], SEC_KEY[f['sec']], f['col'], f['nhan'][0] + f['nhan'][1:].lower() if f['nhan'].isupper() else f['nhan'],
          SHORT.get(f['col'], f['nhan']), f['loai'], f['col'] in ('J', 'O', 'AA'), f['hint']] for f in fields]
-BB = {c: 'Bắt buộc' for c in 'E G I J K L M N O R S T U V W X Y Z AA'.split()}
-BB.update({c: 'Sau thống nhất' for c in ('AD', 'AE', 'AF', 'AG')})
+BB = {c: 'Bắt buộc' for c in ('J', 'O', 'AA')}
+BB.update({c: 'Thư ký biên tập' for c in 'E G I K L M N R S T U V W X Y Z AD AE AF AG AH'.split()})
 rows = [list(r) + [BB.get(r[2], 'Không bắt buộc' if r[5] in ('text', 'chon') else '')] for r in rows]
 sheet('TruongPhieu', ['Phần (Tiêu đề phần của phiếu)', 'Khóa gợi ý (kb/kn/hq/bp/dy/bs – cột gợi ý trong KichBan)', 'Cột (Chữ cột công cụ A08)',
                       'Nhãn (Tên trường)', 'Nhãn ngắn (Dùng trong bảng)', 'Loại (san = điền sẵn, text = nhập, chon = chọn mức, auto = tự tính)',
                       'Quyết định (TRUE = vào công thức)', 'Hướng dẫn điền (Hiện dưới tên trường)',
-                      'Mức bắt buộc (Bắt buộc = phải có khi Hoàn thành; Sau thống nhất = bổ sung sau khi Hội đồng thống nhất mức; Không bắt buộc)'], rows, [40, 12, 8, 30, 26, 14, 12, 90, 30])
+                      'Mức bắt buộc (Bắt buộc = thành viên phải chọn khi Hoàn thành; Thư ký biên tập = thành viên ghi nếu có, thư ký biên tập theo kết luận Hội đồng; Không bắt buộc)'], rows, [40, 12, 8, 30, 26, 14, 12, 90, 30])
 sheet('MucChon', ['Cột (Chữ cột công cụ A08)', 'Giá trị (Mức chọn)', 'Mô tả (Tiêu chí của mức)'], opts, [10, 16, 110])
 
 # 4. Ma trận + nguyên tắc (sheet BẢNG và 'Thang đánh giá rủi ro' của công cụ)
