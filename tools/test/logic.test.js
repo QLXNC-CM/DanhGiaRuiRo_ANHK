@@ -27,17 +27,29 @@ assert.strictEqual(api('dangNhap', null, { u: 'nva', p: U[0].p }).data.user.doiM
 assert(!api('dsThanhVien', T[0].token).ok, 'member blocked from admin');
 assert(!api('luuPhieu', A, { id: 'KB01', v: {}, trangThai: 'Nháp' }).ok, 'admin cannot score');
 const t = T.map(x => x.token);
+// Điền đủ trường bắt buộc (giá trị hợp lệ đầu tiên) cho phiếu "Hoàn thành"
+const NEN = api('khoiDong', t[0]).data, FLD = {}; NEN.sections.forEach(x => x.fields.forEach(f => FLD[f.col] = f));
+const du = v => { const o = Object.assign({}, v); Object.values(FLD).forEach(f => { if (f.batBuoc === 'Bắt buộc' && !f.quyetDinh && !(f.col in o)) o[f.col] = f.loai === 'chon' ? f.opts[0].v : 'căn cứ ' + f.col; }); return o; };
+assert.strictEqual(FLD.E.batBuoc, 'Bắt buộc'); assert.strictEqual(FLD.AE.batBuoc, 'Sau thống nhất'); assert.strictEqual(FLD.F.batBuoc, 'Không bắt buộc');
+// Thiếu trường bắt buộc → không hoàn thành được; nva (Cảng vụ: R, V, X) chỉ bắt buộc 3 quyết định + R, V, X
+r = api('luuPhieu', t[1], { id: 'KB05', v: { J: 'CAO', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }); assert(!r.ok && /Cột E \(/.test(r.loi), r.loi);
+r = api('luuPhieu', t[0], { id: 'KB05', v: { J: 'CAO', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }); assert(!r.ok && /Cột R \(/.test(r.loi) && !/Cột E \(/.test(r.loi), r.loi);
+r = api('luuPhieu', t[0], { id: 'KB05', v: { J: 'CAO', O: 'CAO', AA: 'CAO', R: FLD.R.opts[0].v, V: FLD.V.opts[0].v, X: 'khoảng trống' }, trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
+assert(api('luuPhieu', t[1], { id: 'KB05', v: { J: 'CAO' }, trangThai: 'Nháp' }).ok, 'draft needs nothing');
+// Không áp dụng: xóa mọi cột trừ AH
+r = api('luuPhieu', t[2], { id: 'KB06', v: { E: 'abc', J: 'CAO', AH: 'KHÔNG ÁP DỤNG – x' }, ttdb: 'Không áp dụng', trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
+assert.strictEqual(api('layPhieu', t[2], { id: 'KB06' }).data.E, '');
 assert(!api('luuPhieu', t[0], { id: 'KB01', v: { J: 'CAO' }, trangThai: 'Hoàn thành' }).ok);
-r = api('luuPhieu', t[0], { id: 'KB01', v: { J: 'CAO', O: 'RẤT CAO', AA: 'TRUNG BÌNH', E: '=HACK()', F: '3', K: 'BOGUS' }, trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
+r = api('luuPhieu', t[0], { id: 'KB01', v: du({ J: 'CAO', O: 'RẤT CAO', AA: 'TRUNG BÌNH', E: '=HACK()', F: '3', K: 'BOGUS' }), trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
 assert.deepStrictEqual([r.data.Q, r.data.AC], ['RẤT CAO', 'CAO']);
 r = api('layPhieu', t[0], { id: 'KB01' }); assert.strictEqual(r.data.E, "'=HACK()"); assert.strictEqual(r.data.K, ''); assert.strictEqual(r.data.F, '3');
-assert(api('luuPhieu', t[1], { id: 'KB01', v: { J: 'CAO', O: 'CAO', AA: 'THẤP' }, trangThai: 'Hoàn thành' }).ok);
+assert(api('luuPhieu', t[1], { id: 'KB01', v: du({ J: 'CAO', O: 'CAO', AA: 'THẤP' }), trangThai: 'Hoàn thành' }).ok);
 assert(api('luuPhieu', t[2], { id: 'KB01', v: { J: 'TRUNG BÌNH', O: 'CAO', AA: 'THẤP' }, trangThai: 'Nháp' }).ok);
-assert(api('luuPhieu', t[2], { id: 'KB01', v: { J: 'TRUNG BÌNH', O: 'CAO', AA: 'THẤP' }, trangThai: 'Hoàn thành' }).ok);
-assert.strictEqual(main.getSheetByName('DanhGia').getLastRow(), 4, 'update in place, no duplicate rows');
+assert(api('luuPhieu', t[2], { id: 'KB01', v: du({ J: 'TRUNG BÌNH', O: 'CAO', AA: 'THẤP' }), trangThai: 'Hoàn thành' }).ok);
+assert.strictEqual(main.getSheetByName('DanhGia').getLastRow(), 7, 'update in place, no duplicate rows');
 // KB02: lệch 2 mức → cần thảo luận
-assert(api('luuPhieu', t[0], { id: 'KB02', v: { J: 'RẤT THẤP', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }).ok);
-assert(api('luuPhieu', t[1], { id: 'KB02', v: { J: 'TRUNG BÌNH', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }).ok);
+assert(api('luuPhieu', t[0], { id: 'KB02', v: du({ J: 'RẤT THẤP', O: 'CAO', AA: 'CAO' }), trangThai: 'Hoàn thành' }).ok);
+assert(api('luuPhieu', t[1], { id: 'KB02', v: du({ J: 'TRUNG BÌNH', O: 'CAO', AA: 'CAO' }), trangThai: 'Hoàn thành' }).ok);
 // tình trạng đặc biệt
 assert(!api('luuPhieu', t[0], { id: 'KB14', v: {}, ttdb: 'Không áp dụng', trangThai: 'Hoàn thành' }).ok);
 r = api('luuPhieu', t[0], { id: 'KB14', v: { AH: 'KHÔNG ÁP DỤNG – ATM ở xa', J: 'CAO' }, ttdb: 'Không áp dụng', trangThai: 'Hoàn thành' }); assert(r.ok); assert.strictEqual(r.data.Q, '');
@@ -46,6 +58,7 @@ r = api('tongHop', A); assert(r.ok, r.loi);
 const k1 = r.data.ds.find(x => x.id === 'KB01');
 // J: CAO, CAO, TB (chênh 1) → đa số CAO; O: RC, C, C → C; AA: TB, T, T → T
 assert.deepStrictEqual([k1.J, k1.O, k1.AA, k1.Q, k1.AC, k1.canThaoLuan], ['CAO', 'CAO', 'THẤP', 'CAO', 'TRUNG BÌNH', false]);
+assert.deepStrictEqual([k1.tlJ, k1.tlO, k1.tlAA], [66.7, 66.7, 66.7]);
 const k2 = r.data.ds.find(x => x.id === 'KB02'); assert.strictEqual(k2.canThaoLuan, true); assert.strictEqual(k2.J, 'TRUNG BÌNH');
 const k14 = r.data.ds.find(x => x.id === 'KB14'); assert.deepStrictEqual([k14.soKad, k14.soCdcc, k14.J], [1, 1, '']);
 r = api('xuatTongHop', A, { taiXuong: true }); assert(r.ok, r.loi);
@@ -71,4 +84,5 @@ assert.strictEqual(api('trangThai').data.hetHan, true);
 r = api('khoiDong', A); assert(r.hetHan && !r.ok);
 assert(api('dangNhap', null, { u: 'admin', p: process.env.ADMIN_PW }).hetHan);
 assert(api('luuPhieu', t[1], { id: 'KB03', v: {}, trangThai: 'Nháp' }).hetHan);
+{ const tl = x => vmm.runInContext('tyLe_(' + JSON.stringify(x) + ')', ctx); assert.deepStrictEqual(['67%', '2/3', 0.75, '', 'abc'].map(tl), [67, 66.7, 75, 0, 0]); }
 console.log('ALL LOGIC TESTS PASSED');

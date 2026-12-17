@@ -310,7 +310,7 @@ function renderPhieu(k, d, ro) {
   if (!ro) {
     h += '<div class="card" style="margin-top:14px;padding:14px 16px"><div class="small" style="font-weight:700;margin-bottom:8px">Tình trạng phiếu (Mục 8.1 (Năm nguyên tắc): không đoán – thiếu căn cứ thì để trống ba mức)</div><div class="seg" id="ttSeg" style="flex-wrap:wrap">' +
       TTDB.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (P.ttdb === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="small muted" style="margin-top:8px">Khi chọn "Không áp dụng" hoặc "Chưa đủ căn cứ": bỏ trống ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + ' và ghi "KHÔNG ÁP DỤNG – lý do" hoặc "CHƯA ĐỦ CĂN CỨ – lý do" ở ' + nhanCot('AH') + '.</div></div>';
+      '<div class="small muted" id="ttHelp" style="margin-top:8px"></div></div>';
     if (S.cm && S.cm.length) h += '<div class="card" style="margin-top:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="tag pri">' + esc(S.user.chuyenMon) + '</span><span class="small">Cột chuyên môn của bạn (Mục 7 (Phân công rà soát)): <b>' + S.cm.map(function (c) { return nhanCot(c); }).join(', ') + '</b></span>' +
       '<label class="small" style="margin-left:auto;display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="chiCM"' + (store('chiCM') ? ' checked' : '') + '> Chỉ hiện cột chuyên môn và 3 quyết định</label></div>';
   }
@@ -336,7 +336,7 @@ function renderPhieu(k, d, ro) {
     document.body.appendChild(sb);
     $('#bNhap').onclick = function () { luu('Nháp'); };
     $('#bXong').onclick = function () { luu('Hoàn thành'); };
-    $$('#ttSeg button').forEach(function (b) { b.onclick = function () { P.ttdb = b.dataset.t; $$('#ttSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); danhDau(); capNhatKQ(); }; });
+    $$('#ttSeg button').forEach(function (b) { b.onclick = function () { P.ttdb = b.dataset.t; $$('#ttSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); danhDau(); locCM(); capNhatKQ(); }; });
     var cb = $('#chiCM'); if (cb) cb.onchange = function () { store('chiCM', cb.checked); locCM(); };
     $$('.opt input').forEach(function (i) {
       i.onchange = function () {
@@ -354,14 +354,19 @@ function renderPhieu(k, d, ro) {
 }
 function locCM() {
   var on = !!(store('chiCM') && S.cm && S.cm.length);
-  $$('.fld').forEach(function (el) { var c = el.dataset.f, f = FM[c]; el.classList.toggle('hidden', on && !(laCM(c) || (f && f.quyetDinh) || c === 'Q' || c === 'AC')); });
-  $$('.sec').forEach(function (s) { s.classList.toggle('hidden', on && !$('.fld:not(.hidden)', s)); });
+  var kad = P.ttdb === 'Không áp dụng';
+  $$('.fld').forEach(function (el) {
+    var c = el.dataset.f, f = FM[c];
+    el.classList.toggle('hidden', kad ? !(c === 'AH' || (f && f.loai === 'san')) : (on && !(laCM(c) || (f && f.quyetDinh) || c === 'Q' || c === 'AC')));
+  });
+  $$('.sec').forEach(function (s) { s.classList.toggle('hidden', !$('.fld:not(.hidden)', s)); });
 }
 function veTruong(f, k, ro) {
   var c = f.col, val = P.v[c] || '', qd = f.quyetDinh;
   var tyN = { text: 'Nhập nội dung', chon: 'Chọn 01 mức', auto: 'Hệ thống tự tính', san: 'Đã điền sẵn' }[f.loai] || '';
   var h = '<div class="fld' + (qd ? ' qd' : '') + (laCM(c) ? ' cm' : '') + '" data-f="' + c + '"><div class="fld-h"><span class="colk">Cột ' + c + '</span><span class="nm">' + esc(f.nhan) + '</span>' +
-    (qd ? '<span class="ty ty-qd">Quyết định – vào công thức</span>' : '<span class="ty ty-' + f.loai + '">' + tyN + '</span>') + (laCM(c) ? '<span class="ty ty-cm">Chuyên môn của bạn</span>' : '') + '</div>';
+    (qd ? '<span class="ty ty-qd">Quyết định – vào công thức</span>' : '<span class="ty ty-' + f.loai + '">' + tyN + '</span>') + (bbToi(c) ? '<span class="ty ty-bb">* Bắt buộc</span>' : f.batBuoc === 'Sau thống nhất' ? '<span class="ty ty-st">Bổ sung sau khi thống nhất mức</span>' : '') +
+      (laCM(c) ? '<span class="ty ty-cm">Chuyên môn của bạn</span>' : '') + '</div>';
   if (f.goiY) h += '<p class="hint">' + esc(f.goiY) + '</p>';
   if (f.loai === 'san' || f.loai === 'auto') {
     var v = { A: k.viTri, B: k.nhom, C: k.C, D: k.D }[c];
@@ -395,13 +400,32 @@ function capNhatKQ() {
   var Q = mt(J, O), AC = Q ? mt(Q, AA) : '';
   var ph = P.ttdb || 'Chưa đủ dữ liệu';
   [['rQ', Q], ['rAC', AC], ['fQ', Q], ['fAC', AC], ['mQ', Q], ['mAC', AC]].forEach(function (x) { var el = $('#' + x[0]); if (el) el.innerHTML = lv(x[1], ph); });
-  var miss = [];
-  if (!P.ttdb) { if (!J) miss.push(nhanCot('J')); if (!O) miss.push(nhanCot('O')); if (!AA) miss.push(nhanCot('AA')); }
-  var m = $('#rMiss'); if (m) m.innerHTML = miss.length ? 'Còn thiếu: ' + miss.join(', ') + '.' : (P.ttdb ? 'Phiếu ở tình trạng "' + esc(P.ttdb) + '".' : '✓ Đã đủ 3 quyết định.');
+  var miss = thieuBB();
+  var m = $('#rMiss');
+  if (m) m.innerHTML = miss.length ? '<b style="color:#b91c1c">Còn thiếu ' + miss.length + ' thông tin bắt buộc:</b> ' + miss.map(nhanCot).join(', ') + '.' : (P.ttdb ? 'Phiếu ở tình trạng "' + esc(P.ttdb) + '". ' + (P.v.AH ? '✓ Đã ghi lý do.' : '') : '✓ Đã đủ thông tin bắt buộc.');
+  var th = $('#ttHelp'); if (th) th.innerHTML = P.ttdb === 'Không áp dụng' ? 'Đã ẩn các phần không cần thiết. Chỉ bắt buộc ghi lý do ở ' + nhanCot('AH') + ', ví dụ "KHÔNG ÁP DỤNG – cảng không khai thác hàng hóa".'
+    : P.ttdb === 'Chưa đủ căn cứ' ? 'Bỏ trống ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + '. Bắt buộc ghi ở ' + nhanCot('AH') + ' còn thiếu thông tin gì, cần đơn vị nào cung cấp. Các căn cứ đã có vẫn nên ghi lại.'
+    : 'Đánh giá bình thường: phải có các thông tin đánh dấu "* Bắt buộc" (3 quyết định và các cột thuộc chuyên môn của bạn) mới bấm Hoàn thành được. Các ô "Bổ sung sau khi thống nhất mức" có thể để trống.';
   var w = $('#rWarn'); if (w) w.textContent = canhBao();
   ['J', 'O', 'AA', 'AD'].forEach(function (c) { var el = $('.fld[data-f="' + c + '"]'); if (el) el.classList.toggle('dis', !!P.ttdb); });
 }
+function thieuBB() {
+  if (P.ttdb) return P.v.AH ? [] : ['AH'];
+  return Object.keys(FM).filter(function (c) { return bbToi(c) && !String(P.v[c] || '').trim(); });
+}
+/* Bắt buộc với thành viên này: 3 quyết định + trường bắt buộc thuộc chuyên môn được phân công (Mục 7); chưa phân công thì mọi trường bắt buộc. */
+function bbToi(c) { var f = FM[c]; return !!f && f.batBuoc === 'Bắt buộc' && (f.quyetDinh || !(S.cm && S.cm.length) || laCM(c)); }
 function luu(tt) {
+  $$('.fld.miss').forEach(function (e) { e.classList.remove('miss'); });
+  if (tt === 'Hoàn thành') {
+    var ms = thieuBB();
+    if (ms.length) {
+      if (store('chiCM')) { store('chiCM', false); var cb0 = $('#chiCM'); if (cb0) cb0.checked = false; locCM(); }
+      ms.forEach(function (c) { var e = $('.fld[data-f="' + c + '"]'); if (e) e.classList.add('miss'); });
+      var e0 = $('.fld[data-f="' + ms[0] + '"]'); if (e0) window.scrollTo({ top: e0.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+      toast('Còn thiếu ' + ms.length + ' thông tin bắt buộc (đã tô đỏ). Có thể bấm Lưu nháp để làm tiếp sau.', true); return;
+    }
+  }
   if (tt === 'Hoàn thành' && canhBao() && !confirm(canhBao() + '\n\nVẫn hoàn thành phiếu?')) return;
   var b1 = $('#bNhap'), b2 = $('#bXong'); b1.disabled = b2.disabled = true;
   call('luuPhieu', { id: P.id, v: P.v, ttdb: P.ttdb, trangThai: tt }).then(function (r) {
@@ -552,7 +576,7 @@ function distBar(pb) {
 }
 VIEWS.adTongHop = function () {
   S.thLoc = S.thLoc || 'all';
-  $('#main').innerHTML = '<div class="page-h"><div><h1>Tổng hợp kết quả & xuất file</h1><p>Quy tắc 1 mức (Mục 8.2 (Quy trình 4 bước), bước 3): ý kiến chênh không quá 1 mức lấy mức đa số; chênh từ 2 mức trở lên đưa ra thảo luận</p></div>' +
+  $('#main').innerHTML = '<div class="page-h"><div><h1>Tổng hợp kết quả & xuất file</h1><p>' + (S.ch.tyLeThongNhat ? 'Ngưỡng thống nhất: mức có từ ' + S.ch.tyLeThongNhat + '% thành viên cùng chọn trở lên thì chọn; chưa đạt thì đưa ra thảo luận' : 'Quy tắc 1 mức (Mục 8.2 (Quy trình 4 bước), bước 3): ý kiến chênh không quá 1 mức lấy mức đa số; chênh từ 2 mức trở lên đưa ra thảo luận') + '</p></div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="bGS">' + ic('file', 18) + 'Tạo Google Sheet tổng hợp</button><button class="btn btn-pri" id="bXL">' + ic('dl', 18) + 'Tải file Excel tổng hợp</button></div></div>' +
     '<div class="alert alert-info">File xuất gồm các sheet: Thông tin chung (phương pháp) · Tổng hợp kết quả · Theo mẫu công cụ A08 (Cột A (Mã số) đến AH (Ghi chú, căn cứ), để nhập vào công cụ) · Chi tiết từng thành viên · Tiến độ thành viên.</div>' +
     '<div class="toolbar"><div class="seg" id="thSeg">' + [['all', 'Tất cả'], ['tl', 'Cần thảo luận'], ['chua', 'Chưa có phiếu'], ['cao', 'AC từ CAO trở lên']].map(function (x) { return '<button data-f="' + x[0] + '" class="' + (S.thLoc === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
@@ -574,7 +598,7 @@ function veTH() {
         '<td>' + x.soPhieu + (x.soKad ? '<div class="small muted">' + x.soKad + ' không áp dụng</div>' : '') + (x.soCdcc ? '<div class="small muted">' + x.soCdcc + ' chưa đủ căn cứ</div>' : '') + (x.soNhap ? '<div class="small muted">' + x.soNhap + ' nháp</div>' : '') + '</td>' +
         '<td>' + lv(x.J, '—') + '<div style="margin-top:6px">' + distBar(x.pbJ) + '</div></td><td>' + lv(x.O, '—') + '<div style="margin-top:6px">' + distBar(x.pbO) + '</div></td><td>' + lv(x.Q, '—') + '</td>' +
         '<td>' + lv(x.AA, '—') + '<div style="margin-top:6px">' + distBar(x.pbAA) + '</div></td><td>' + lv(x.AC, '—') + (x.AD ? '<div class="small muted" style="margin-top:4px">AD đề xuất: ' + esc(x.AD) + '</div>' : '') + '</td>' +
-        '<td>' + (!x.soPhieu ? '<span class="tag">Chưa có phiếu</span>' : x.canThaoLuan ? '<span class="tag na">Cần thảo luận</span>' : '<span class="tag ok">Đồng thuận</span>') + '</td></tr>';
+        '<td>' + (!x.soPhieu ? '<span class="tag">Chưa có phiếu</span>' : (x.canThaoLuan ? '<span class="tag na">Cần thảo luận</span>' : '<span class="tag ok">Đồng thuận</span>') + '<div class="small muted" style="margin-top:6px;white-space:nowrap">Cùng mức: J ' + x.tlJ + '% · O ' + x.tlO + '% · AA ' + x.tlAA + '%</div>') + '</td></tr>';
     }).join('') : '<tr><td colspan="9" class="empty">Không có kịch bản phù hợp.</td></tr>') + '</table></div><p class="muted small">Chạm vào một dòng để xem ý kiến từng thành viên. Mức có đánh dấu "Cần thảo luận" là mức trung vị đề xuất.</p>';
   $$('[data-ct]').forEach(function (r) { r.onclick = function () { chiTiet(r.dataset.ct); }; });
 }

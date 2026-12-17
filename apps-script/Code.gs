@@ -23,6 +23,18 @@ var HEAD = {
 var TT_DB = ['Không áp dụng', 'Chưa đủ căn cứ'];
 // Ngày cuối cùng được dùng ứng dụng (hết ngày này, giờ Việt Nam, ứng dụng tự ngắt). Sửa tại sheet CauHinh, khóa NGAY_KET_THUC.
 var NGAY_KET_THUC_MAC_DINH = '25/12/2026';
+// Mức bắt buộc mặc định của từng trường (sửa được ở sheet TruongPhieu, cột "Mức bắt buộc").
+//  Bắt buộc        : phải có khi bấm "Hoàn thành" (căn cứ và 3 quyết định J, O, AA).
+//  Sau thống nhất  : bổ sung sau khi Hội đồng thống nhất mức (AD, AE, AF, AG).
+//  Không bắt buộc  : F, H chỉ dùng cho thang có trọng số; AH bắt buộc theo tình huống.
+var BAT_BUOC_MAC_DINH = { E: 1, G: 1, I: 1, J: 1, K: 1, L: 1, M: 1, N: 1, O: 1, R: 1, S: 1, T: 1, U: 1, V: 1, W: 1, X: 1, Y: 1, Z: 1, AA: 1, AD: 2, AE: 2, AF: 2, AG: 2 };
+function mucBatBuoc_(col, v) {
+  v = str_(v).trim().toLowerCase();
+  if (/^bắt buộc/.test(v)) return 'Bắt buộc';
+  if (/sau/.test(v)) return 'Sau thống nhất';
+  if (/^không/.test(v)) return 'Không bắt buộc';
+  return BAT_BUOC_MAC_DINH[col] === 1 ? 'Bắt buộc' : BAT_BUOC_MAC_DINH[col] === 2 ? 'Sau thống nhất' : 'Không bắt buộc';
+}
 
 /* ============================ CỔNG VÀO ============================ */
 function doGet(e) {
@@ -137,7 +149,7 @@ function nen_() {
     if (!r[2]) return;
     var t = str_(r[0]);
     if (!bySec[t]) { bySec[t] = { tieuDe: t, goiYKey: str_(r[1]), fields: [] }; secs.push(bySec[t]); }
-    bySec[t].fields.push({ col: str_(r[2]), nhan: str_(r[3]), ngan: str_(r[4]) || str_(r[3]), loai: str_(r[5]), quyetDinh: r[6] === true || r[6] === 'TRUE', goiY: str_(r[7]), opts: opt[str_(r[2])] || [] });
+    bySec[t].fields.push({ col: str_(r[2]), nhan: str_(r[3]), ngan: str_(r[4]) || str_(r[3]), loai: str_(r[5]), quyetDinh: r[6] === true || r[6] === 'TRUE', goiY: str_(r[7]), batBuoc: mucBatBuoc_(str_(r[2]), r[8]), opts: opt[str_(r[2])] || [] });
   });
   var mt = rows_('MaTran'), head = ss_().getSheetByName('MaTran').getRange(1, 2, 1, 5).getValues()[0].map(str_);
   var maTran = {}; mt.forEach(function (r) { if (r[0]) maTran[str_(r[0])] = r.slice(1, 6).map(str_); });
@@ -145,7 +157,7 @@ function nen_() {
   var pc = rows_('PhanCong').filter(function (r) { return r[0]; }).map(function (r) {
     return { donVi: str_(r[0]), cot: str_(r[1]).split(/[,;\s]+/).filter(String), phamVi: str_(r[2]), noiDung: str_(r[3]) };
   });
-  _nen = { cauHinh: { tenDonVi: cau.TEN_DON_VI || '', kyDanhGia: cau.KY_DANH_GIA || '', hanHoanThanh: cau.HAN_HOAN_THANH || '', ngayKetThuc: ngayKT_(cauGoc.NGAY_KET_THUC) },
+  _nen = { cauHinh: { tenDonVi: cau.TEN_DON_VI || '', kyDanhGia: cau.KY_DANH_GIA || '', hanHoanThanh: cau.HAN_HOAN_THANH || '', ngayKetThuc: ngayKT_(cauGoc.NGAY_KET_THUC), tyLeThongNhat: tyLe_(cauGoc.TY_LE_THONG_NHAT) },
     kb: kb, sections: secs, muc: head, maTran: maTran, thang: thang, phanCong: pc };
   try { // lưu đệm theo khối 90 KB
     var s2 = JSON.stringify(_nen), parts = {}, ks = [];
@@ -159,6 +171,12 @@ function ngayKT_(v) {
   if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, CFG.TZ || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
   var m = str_(v).trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
   return m ? ('0' + m[1]).slice(-2) + '/' + ('0' + m[2]).slice(-2) + '/' + m[3] : NGAY_KET_THUC_MAC_DINH;
+}
+/** Ngưỡng tỷ lệ thống nhất (%), 0 = dùng quy tắc 1 mức. Nhận 67, "67%", 0.67, "2/3". */
+function tyLe_(v) {
+  var s = str_(v).trim().replace('%', '').replace(',', '.'); if (!s) return 0;
+  var m = s.match(/^(\d+)\s*\/\s*(\d+)$/), n = m ? 100 * m[1] / m[2] : Number(s);
+  if (!(n > 0)) return 0; if (n <= 1) n *= 100; return Math.min(100, Math.round(n * 10) / 10);
 }
 /** Thời điểm ngắt (ms): 00:00 ngày hôm sau, giờ Việt Nam (UTC+7). */
 function mocNgat_(d) { var m = d.split('/'); return Date.UTC(+m[2], +m[1] - 1, +m[0] + 1) - 7 * 3600000; }
@@ -324,11 +342,16 @@ function luuPhieu_(s, p) {
     if (f && f.loai !== 'chon' && f.loai !== 'text') x = '';
     v[c] = x.slice(0, 5000);
   });
+  if (ttdb === 'Không áp dụng') COT.forEach(function (c) { if (c !== 'AH') v[c] = ''; });
   if (ttdb) v.J = v.O = v.AA = v.AD = '';
   v.Q = traMT_(v.J, v.O); v.AC = v.Q ? traMT_(v.Q, v.AA) : '';
   if (xong) {
     if (ttdb && !v.AH) throw new Error('Kịch bản "' + ttdb + '": ghi lý do ở Cột AH (Ghi chú, căn cứ).');
-    if (!ttdb && (!v.J || !v.O || !v.AA)) throw new Error('Cần chọn đủ 3 quyết định: Cột J (Mức khả năng xảy ra), Cột O (Mức hậu quả), Cột AA (Mức độ dễ bị tổn thương).');
+    if (!ttdb) {
+      var cm = (N.phanCong.filter(function (x) { return x.donVi === s.chuyenMon; })[0] || { cot: [] }).cot;
+      var thieu = []; COT.forEach(function (c) { var f = hopLe[c]; if (f && f.batBuoc === 'Bắt buộc' && (f.quyetDinh || !cm.length || cm.indexOf(c) >= 0) && !v[c]) thieu.push('Cột ' + c + ' (' + f.ngan + ')'); });
+      if (thieu.length) throw new Error('Còn thiếu ' + thieu.length + ' thông tin bắt buộc: ' + thieu.join(', ') + '.');
+    }
     if (v.AD && !v.AH) throw new Error('Đã chọn Cột AD (Rủi ro còn lại – điều chỉnh): ghi lý do ở Cột AH (Ghi chú, căn cứ).');
   }
   var row = [s.u + '|' + id, s.u, s.hoTen, id, xong ? 'Hoàn thành' : 'Nháp', ttdb].concat(COT.map(function (c) { return /^[=+\-@]/.test(v[c]) ? "'" + v[c] : v[c]; })).concat([new Date()]);
@@ -344,13 +367,16 @@ function luuPhieu_(s, p) {
 function idx_(x) { return nen_().muc.indexOf(x); }
 function pb_(arr) { var o = {}; nen_().muc.forEach(function (m) { o[m] = 0; }); arr.forEach(function (x) { if (o[x] !== undefined) o[x]++; }); return o; }
 // Chênh ≤ 1 mức: lấy mức đa số (hòa thì lấy mức cao hơn). Chênh ≥ 2 mức: cần thảo luận, đề xuất trung vị trên.
+// Nếu sheet CauHinh có TY_LE_THONG_NHAT (ví dụ 67%): mức có tỷ lệ cao nhất đạt ngưỡng thì chọn, chưa đạt thì cần thảo luận.
 function gop_(arr) {
   var a = arr.map(idx_).filter(function (i) { return i >= 0; }).sort(function (x, y) { return x - y; });
-  if (!a.length) return { muc: '', lech: 0 };
-  var lech = a[a.length - 1] - a[0], M = nen_().muc;
-  if (lech >= 2) return { muc: M[a[Math.floor(a.length / 2)]], lech: lech };
+  if (!a.length) return { muc: '', lech: 0, tyLe: 0, datNguong: true };
+  var lech = a[a.length - 1] - a[0], M = nen_().muc, nguong = nen_().cauHinh.tyLeThongNhat || 0;
   var c = {}, best = -1, n = 0; a.forEach(function (i) { c[i] = (c[i] || 0) + 1; if (c[i] > n || (c[i] === n && i > best)) { best = i; n = c[i]; } });
-  return { muc: M[best], lech: lech };
+  var tyLe = Math.round(1000 * n / a.length) / 10;
+  if (nguong) return { muc: tyLe >= nguong ? M[best] : M[a[Math.floor(a.length / 2)]], lech: lech, tyLe: tyLe, datNguong: tyLe >= nguong };
+  if (lech >= 2) return { muc: M[a[Math.floor(a.length / 2)]], lech: lech, tyLe: tyLe, datNguong: false };
+  return { muc: M[best], lech: lech, tyLe: tyLe, datNguong: true };
 }
 function tongHop_() {
   var N = nen_(), dg = docDG_(), M = N.muc;
@@ -364,7 +390,8 @@ function tongHop_() {
       soNhap: dg.filter(function (d) { return d.id === k.id && d.trangThai !== 'Hoàn thành'; }).length,
       J: g.J.muc, O: g.O.muc, AA: g.AA.muc, Q: Q, AC: AC, AD: ad,
       pbJ: pb_(dc.map(function (d) { return d.J; })), pbO: pb_(dc.map(function (d) { return d.O; })), pbAA: pb_(dc.map(function (d) { return d.AA; })),
-      doLech: lech, canThaoLuan: lech >= 2 || (dc.length > 0 && dc.length < p.length) };
+      tlJ: g.J.tyLe, tlO: g.O.tyLe, tlAA: g.AA.tyLe,
+      doLech: lech, canThaoLuan: !g.J.datNguong || !g.O.datNguong || !g.AA.datNguong || (dc.length > 0 && dc.length < p.length) };
   });
   var tv = dsThanhVien_();
   return { ds: ds, thanhVien: tv, soThanhVien: tv.filter(function (t) { return t.kichHoat; }).length, cauHinh: N.cauHinh, muc: M, capNhat: fmt_(new Date()) };
@@ -408,7 +435,7 @@ function xuatTongHop_(taiXuong) {
   var pb = function (o) { return M.map(function (m) { return o[m]; }).join(' / '); };
   var r1 = th.ds.map(function (d, i) {
     return [i + 1, d.id, d.nhom, d.viTri, d.C, d.apDung, d.soPhieu, d.soKad, d.soCdcc, d.J, pb(d.pbJ), d.O, pb(d.pbO), d.Q, d.AA, pb(d.pbAA), d.AC, d.AD,
-      d.soPhieu === 0 ? 'Chưa có phiếu' : (d.canThaoLuan ? 'Cần thảo luận' : 'Đồng thuận')];
+      d.soPhieu === 0 ? 'Chưa có phiếu' : (d.canThaoLuan ? 'Cần thảo luận' : 'Đồng thuận') + (d.soPhieu ? ' (cùng mức: J ' + d.tlJ + '%, O ' + d.tlO + '%, AA ' + d.tlAA + '%)' : '')];
   });
   var s1 = out.insertSheet('Tổng hợp kết quả');
   bang_(s1, ['STT (Số thứ tự)', 'ID (Mã kịch bản)', 'Nhóm (Trang tính công cụ A08)', 'Vị trí (Mã số dòng; BS = bổ sung)', 'C (Kịch bản)', 'Áp dụng (Theo danh mục)',
@@ -425,7 +452,7 @@ function xuatTongHop_(taiXuong) {
     var so = function (c) { var a = dc.map(function (x) { return Number(x[c]); }).filter(function (n) { return n >= 1; }).sort(); return a.length ? a[Math.floor(a.length / 2)] : ''; };
     var nguon = {}; dc.forEach(function (x) { if (x.I) nguon[x.I] = (nguon[x.I] || 0) + 1; });
     var ah = gop('AH');
-    if (d.canThaoLuan) ah = '⚠ CẦN THẢO LUẬN (ý kiến lệch từ 2 mức)\n' + ah;
+    if (d.canThaoLuan) ah = '⚠ CẦN THẢO LUẬN (' + (ch.tyLeThongNhat ? 'chưa đạt ' + ch.tyLeThongNhat + '% thành viên cùng mức' : 'ý kiến lệch từ 2 mức') + ')\n' + ah;
     var v = { A: k.viTri, B: k.nhom, C: k.C, D: k.D, E: gop('E'), F: so('F'), G: gop('G'), H: so('H'), I: Object.keys(nguon).sort(function (a, b) { return nguon[b] - nguon[a]; })[0] || '',
       J: d.J, K: lv('K'), L: lv('L'), M: lv('M'), N: lv('N'), O: d.O, P: '', Q: d.Q, R: lv('R'), S: lv('S'), T: gop('T'), U: lv('U'), V: lv('V'), W: lv('W'),
       X: gop('X'), Y: gop('Y'), Z: lv('Z'), AA: d.AA, AB: '', AC: d.AC, AD: d.AD, AE: gop('AE'), AF: gop('AF'), AG: gop('AG'), AH: ah };

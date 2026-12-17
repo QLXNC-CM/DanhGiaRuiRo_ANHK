@@ -35,6 +35,7 @@ sheet('CauHinh', ['Khóa (Mã cấu hình – không sửa)', 'Giá trị (Sửa
     ['KY_DANH_GIA', 'Đánh giá rủi ro ANHK cấp cảng – dịp Tết Đinh Mùi 2027', 'Tên đợt đánh giá'],
     ['HAN_HOAN_THANH', '', 'Hạn thành viên hoàn thành phiếu (ví dụ 20/12/2026)'],
     ['MAT_KHAU_LAN_DAU', os.environ.get('FIRST_PW', ''), 'Mật khẩu lần đầu chung cho tài khoản mới tạo hoặc được đặt lại (ít nhất 8 ký tự). Thành viên bắt buộc đổi ở lần đăng nhập đầu. Chỉ quản trị viên xem được sheet này'],
+    ['TY_LE_THONG_NHAT', '', 'Ngưỡng tỷ lệ thành viên cùng chọn một mức để coi là thống nhất (ví dụ 67% hoặc 2/3). Để trống: dùng quy tắc 1 mức (chênh không quá 1 mức lấy đa số; chênh từ 2 mức trở lên đưa ra thảo luận)'],
     ['NGAY_KET_THUC', '25/12/2026', 'Ngày cuối cùng được dùng ứng dụng (dd/mm/yyyy). Sang 00:00 ngày hôm sau (giờ Việt Nam) ứng dụng tự ngắt với mọi tài khoản, kể cả quản trị; dữ liệu trong Sheet vẫn giữ nguyên'],
 ], [22, 60, 70])
 
@@ -100,9 +101,13 @@ for f in fields:
     if f['col'] in HINT: f['hint'] = HINT[f['col']]
 rows = [[SEC_TITLE[f['sec']], SEC_KEY[f['sec']], f['col'], f['nhan'][0] + f['nhan'][1:].lower() if f['nhan'].isupper() else f['nhan'],
          SHORT.get(f['col'], f['nhan']), f['loai'], f['col'] in ('J', 'O', 'AA'), f['hint']] for f in fields]
+BB = {c: 'Bắt buộc' for c in 'E G I J K L M N O R S T U V W X Y Z AA'.split()}
+BB.update({c: 'Sau thống nhất' for c in ('AD', 'AE', 'AF', 'AG')})
+rows = [list(r) + [BB.get(r[2], 'Không bắt buộc' if r[5] in ('text', 'chon') else '')] for r in rows]
 sheet('TruongPhieu', ['Phần (Tiêu đề phần của phiếu)', 'Khóa gợi ý (kb/kn/hq/bp/dy/bs – cột gợi ý trong KichBan)', 'Cột (Chữ cột công cụ A08)',
                       'Nhãn (Tên trường)', 'Nhãn ngắn (Dùng trong bảng)', 'Loại (san = điền sẵn, text = nhập, chon = chọn mức, auto = tự tính)',
-                      'Quyết định (TRUE = vào công thức)', 'Hướng dẫn điền (Hiện dưới tên trường)'], rows, [40, 12, 8, 30, 26, 14, 12, 90])
+                      'Quyết định (TRUE = vào công thức)', 'Hướng dẫn điền (Hiện dưới tên trường)',
+                      'Mức bắt buộc (Bắt buộc = phải có khi Hoàn thành; Sau thống nhất = bổ sung sau khi Hội đồng thống nhất mức; Không bắt buộc)'], rows, [40, 12, 8, 30, 26, 14, 12, 90, 30])
 sheet('MucChon', ['Cột (Chữ cột công cụ A08)', 'Giá trị (Mức chọn)', 'Mô tả (Tiêu chí của mức)'], opts, [10, 16, 110])
 
 # 4. Ma trận + nguyên tắc (sheet BẢNG và 'Thang đánh giá rủi ro' của công cụ)
