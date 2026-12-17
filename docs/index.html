@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ĐGRR ANHK – Đánh giá rủi ro an ninh hàng không</title>
+<meta name="description" content="Ứng dụng Hội đồng đánh giá rủi ro an ninh hàng không cấp cảng">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ĐGRR ANHK">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=3">
+</head>
+<body>
+<!-- ĐĂNG NHẬP -->
+<section id="vLogin" class="login hidden">
+  <div class="login-hero">
+    <div class="brand"><div class="logo" id="logoA"></div><div>ĐGRR ANHK<br><small style="opacity:.85;font-weight:500">Nền tảng số của Hội đồng đánh giá</small></div></div>
+    <div>
+      <h1>Đánh giá rủi ro<br>an ninh hàng không</h1>
+      <p id="loginSub">Mỗi thành viên Hội đồng chấm phiếu trực tuyến trên điện thoại hoặc máy tính. Hệ thống tự tính rủi ro theo ma trận của công cụ Cục A08 và tổng hợp kết quả chung.</p>
+      <div class="chips"><span id="chipKB">Kịch bản theo công cụ A08</span><span>Ma trận 5 mức</span><span>Tổng hợp tự động</span><span>Xuất Excel</span></div>
+    </div>
+    <div class="small" style="opacity:.8">Tài liệu ANHK hạn chế – chỉ dùng trong Hội đồng.</div>
+  </div>
+  <div class="login-form">
+    <form class="login-card" id="fLogin" autocomplete="on">
+      <h2>Đăng nhập</h2>
+      <div class="muted small" id="loginDonVi"></div>
+      <div id="loginErr" class="alert alert-err hidden"></div>
+      <div id="loginWarn" class="alert alert-warn hidden"></div>
+      <div class="field"><label for="lu">Tên đăng nhập (do quản trị viên cấp)</label><input class="input" id="lu" autocomplete="username" autocapitalize="off" required></div>
+      <div class="field"><label for="lp">Mật khẩu</label><input class="input" id="lp" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-pri btn-block" id="btnLogin" type="submit">Đăng nhập</button>
+      <p class="muted small" style="margin-top:18px">Quên mật khẩu? Liên hệ quản trị viên (thư ký Hội đồng) để được đặt lại.</p>
+    </form>
+  </div>
+</section>
+
+<!-- ỨNG DỤNG -->
+<section id="vApp" class="hidden">
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="Mở menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="brand"><div class="logo" id="logoB"></div><div>ĐGRR ANHK<small id="topDonVi"></small></div></div>
+    <div class="sp"></div>
+    <div class="user-pill"><div class="nm small"><b id="uName"></b><div class="muted" id="uRole" style="font-size:12px"></div></div><div class="avatar" id="uAva"></div></div>
+  </header>
+  <aside class="side" id="side">
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="main" id="main"></main>
+  <nav class="bottomnav" id="bnav"></nav>
+</section>
+
+<button class="totop" id="toTop" aria-label="Về đầu trang" title="Về đầu trang"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<div class="loading hidden" id="loading"><div class="spin"></div></div>
+<div id="modalRoot"></div>
+
+<script src="config.js?v=3"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>

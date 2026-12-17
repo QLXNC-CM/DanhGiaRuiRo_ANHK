@@ -1,0 +1,6 @@
+*.xlsx
+*.json.local
+seed*.json
+node_modules/
+__pycache__/
+.clasp.json
