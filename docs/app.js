@@ -405,7 +405,7 @@ function capNhatKQ() {
   if (m) m.innerHTML = miss.length ? '<b style="color:#b91c1c">Còn thiếu ' + miss.length + ' thông tin bắt buộc:</b> ' + miss.map(nhanCot).join(', ') + '.' : (P.ttdb ? 'Phiếu ở tình trạng "' + esc(P.ttdb) + '". ' + (P.v.AH ? '✓ Đã ghi lý do.' : '') : '✓ Đã đủ thông tin bắt buộc.');
   var th = $('#ttHelp'); if (th) th.innerHTML = P.ttdb === 'Không áp dụng' ? 'Đã ẩn các phần không cần thiết. Chỉ bắt buộc ghi lý do ở ' + nhanCot('AH') + ', ví dụ "KHÔNG ÁP DỤNG – cảng không khai thác hàng hóa".'
     : P.ttdb === 'Chưa đủ căn cứ' ? 'Bỏ trống ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + '. Bắt buộc ghi ở ' + nhanCot('AH') + ' còn thiếu thông tin gì, cần đơn vị nào cung cấp. Các căn cứ đã có vẫn nên ghi lại.'
-    : 'Đánh giá bình thường: chỉ bắt buộc chọn 3 ô ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + '. Các ô khác ghi ý kiến, căn cứ nếu có (nhất là cột thuộc chuyên môn của bạn); thư ký sẽ biên tập theo kết luận của Hội đồng.';
+    : 'Đánh giá bình thường: bắt buộc chọn 3 quyết định ' + nhanCot('J') + ', ' + nhanCot('O') + ', ' + nhanCot('AA') + ' và các ô chọn mức làm căn cứ (đánh dấu "* Bắt buộc"). Các ô nhập chữ ghi nếu có; thư ký sẽ biên tập theo kết luận của Hội đồng.';
   var w = $('#rWarn'); if (w) w.textContent = canhBao();
   ['J', 'O', 'AA', 'AD'].forEach(function (c) { var el = $('.fld[data-f="' + c + '"]'); if (el) el.classList.toggle('dis', !!P.ttdb); });
 }

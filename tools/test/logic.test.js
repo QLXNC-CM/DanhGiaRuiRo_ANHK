@@ -30,18 +30,19 @@ const t = T.map(x => x.token);
 // Điền đủ trường bắt buộc (giá trị hợp lệ đầu tiên) cho phiếu "Hoàn thành"
 const NEN = api('khoiDong', t[0]).data, FLD = {}; NEN.sections.forEach(x => x.fields.forEach(f => FLD[f.col] = f));
 const du = v => { const o = Object.assign({}, v); Object.values(FLD).forEach(f => { if (f.batBuoc === 'Bắt buộc' && !f.quyetDinh && !(f.col in o)) o[f.col] = f.loai === 'chon' ? f.opts[0].v : 'căn cứ ' + f.col; }); return o; };
-assert.strictEqual(FLD.J.batBuoc, 'Bắt buộc'); assert.strictEqual(FLD.E.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.AE.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.F.batBuoc, 'Không bắt buộc');
+assert.strictEqual(FLD.J.batBuoc, 'Bắt buộc'); assert.strictEqual(FLD.K.batBuoc, 'Bắt buộc'); assert.strictEqual(FLD.T.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.E.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.AE.batBuoc, 'Thư ký biên tập'); assert.strictEqual(FLD.F.batBuoc, 'Không bắt buộc');
 // Chỉ bắt buộc J, O, AA
-r = api('luuPhieu', t[1], { id: 'KB05', v: { J: 'CAO', O: 'CAO' }, trangThai: 'Hoàn thành' }); assert(!r.ok && /Cột AA \(/.test(r.loi) && !/Cột E \(/.test(r.loi), r.loi);
-r = api('luuPhieu', t[0], { id: 'KB05', v: { J: 'CAO', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
+r = api('luuPhieu', t[1], { id: 'KB05', v: { J: 'CAO', O: 'CAO', AA: 'CAO' }, trangThai: 'Hoàn thành' }); assert(!r.ok && /Cột K \(/.test(r.loi) && /Cột Z \(/.test(r.loi) && !/Cột E \(/.test(r.loi) && !/Cột F \(/.test(r.loi), r.loi);
+r = api('luuPhieu', t[0], { id: 'KB05', v: du({ J: 'CAO', O: 'CAO', AA: 'CAO' }), trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
 assert(api('luuPhieu', t[1], { id: 'KB05', v: { J: 'CAO' }, trangThai: 'Nháp' }).ok, 'draft needs nothing');
 // Không áp dụng: xóa mọi cột trừ AH
 r = api('luuPhieu', t[2], { id: 'KB06', v: { E: 'abc', J: 'CAO', AH: 'KHÔNG ÁP DỤNG – x' }, ttdb: 'Không áp dụng', trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
 assert.strictEqual(api('layPhieu', t[2], { id: 'KB06' }).data.E, '');
 assert(!api('luuPhieu', t[0], { id: 'KB01', v: { J: 'CAO' }, trangThai: 'Hoàn thành' }).ok);
-r = api('luuPhieu', t[0], { id: 'KB01', v: du({ J: 'CAO', O: 'RẤT CAO', AA: 'TRUNG BÌNH', E: '=HACK()', F: '3', K: 'BOGUS' }), trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
+assert(api('luuPhieu', t[0], { id: 'KB01', v: { J: 'CAO', K: 'BOGUS' }, trangThai: 'Nháp' }).ok); assert.strictEqual(api('layPhieu', t[0], { id: 'KB01' }).data.K, '', 'invalid option dropped');
+r = api('luuPhieu', t[0], { id: 'KB01', v: du({ J: 'CAO', O: 'RẤT CAO', AA: 'TRUNG BÌNH', E: '=HACK()', F: '3' }), trangThai: 'Hoàn thành' }); assert(r.ok, r.loi);
 assert.deepStrictEqual([r.data.Q, r.data.AC], ['RẤT CAO', 'CAO']);
-r = api('layPhieu', t[0], { id: 'KB01' }); assert.strictEqual(r.data.E, "'=HACK()"); assert.strictEqual(r.data.K, ''); assert.strictEqual(r.data.F, '3');
+r = api('layPhieu', t[0], { id: 'KB01' }); assert.strictEqual(r.data.E, "'=HACK()"); assert.strictEqual(r.data.F, '3');
 assert(api('luuPhieu', t[1], { id: 'KB01', v: du({ J: 'CAO', O: 'CAO', AA: 'THẤP' }), trangThai: 'Hoàn thành' }).ok);
 assert(api('luuPhieu', t[2], { id: 'KB01', v: { J: 'TRUNG BÌNH', O: 'CAO', AA: 'THẤP' }, trangThai: 'Nháp' }).ok);
 assert(api('luuPhieu', t[2], { id: 'KB01', v: du({ J: 'TRUNG BÌNH', O: 'CAO', AA: 'THẤP' }), trangThai: 'Hoàn thành' }).ok);

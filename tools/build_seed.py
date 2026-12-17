@@ -101,8 +101,8 @@ for f in fields:
     if f['col'] in HINT: f['hint'] = HINT[f['col']]
 rows = [[SEC_TITLE[f['sec']], SEC_KEY[f['sec']], f['col'], f['nhan'][0] + f['nhan'][1:].lower() if f['nhan'].isupper() else f['nhan'],
          SHORT.get(f['col'], f['nhan']), f['loai'], f['col'] in ('J', 'O', 'AA'), f['hint']] for f in fields]
-BB = {c: 'Bắt buộc' for c in ('J', 'O', 'AA')}
-BB.update({c: 'Thư ký biên tập' for c in 'E G I K L M N R S T U V W X Y Z AD AE AF AG AH'.split()})
+BB = {c: 'Bắt buộc' for c in 'J O AA I K L M N R S U V W Z'.split()}
+BB.update({c: 'Thư ký biên tập' for c in 'E G T X Y AD AE AF AG AH'.split()})
 rows = [list(r) + [BB.get(r[2], 'Không bắt buộc' if r[5] in ('text', 'chon') else '')] for r in rows]
 sheet('TruongPhieu', ['Phần (Tiêu đề phần của phiếu)', 'Khóa gợi ý (kb/kn/hq/bp/dy/bs – cột gợi ý trong KichBan)', 'Cột (Chữ cột công cụ A08)',
                       'Nhãn (Tên trường)', 'Nhãn ngắn (Dùng trong bảng)', 'Loại (san = điền sẵn, text = nhập, chon = chọn mức, auto = tự tính)',
