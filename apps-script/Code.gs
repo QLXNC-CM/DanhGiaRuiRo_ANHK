@@ -23,6 +23,8 @@ var HEAD = {
 var TT_DB = ['Không áp dụng', 'Chưa đủ căn cứ'];
 // Ngày cuối cùng được dùng ứng dụng (hết ngày này, giờ Việt Nam, ứng dụng tự ngắt). Sửa tại sheet CauHinh, khóa NGAY_KET_THUC.
 var NGAY_KET_THUC_MAC_DINH = '25/12/2026';
+// Ngưỡng thống nhất do Hội đồng chọn (17/12/2026): từ 2/3 thành viên cùng mức. Sửa ở sheet CauHinh, khóa TY_LE_THONG_NHAT (để trống ô giá trị = quy tắc 1 mức).
+var TY_LE_MAC_DINH = '2/3';
 // Mức bắt buộc mặc định của từng trường (sửa được ở sheet TruongPhieu, cột "Mức bắt buộc").
 //  Bắt buộc        : phải có khi bấm "Hoàn thành" (căn cứ và 3 quyết định J, O, AA).
 //  Sau thống nhất  : bổ sung sau khi Hội đồng thống nhất mức (AD, AE, AF, AG).
@@ -157,7 +159,7 @@ function nen_() {
   var pc = rows_('PhanCong').filter(function (r) { return r[0]; }).map(function (r) {
     return { donVi: str_(r[0]), cot: str_(r[1]).split(/[,;\s]+/).filter(String), phamVi: str_(r[2]), noiDung: str_(r[3]) };
   });
-  _nen = { cauHinh: { tenDonVi: cau.TEN_DON_VI || '', kyDanhGia: cau.KY_DANH_GIA || '', hanHoanThanh: cau.HAN_HOAN_THANH || '', ngayKetThuc: ngayKT_(cauGoc.NGAY_KET_THUC), tyLeThongNhat: tyLe_(cauGoc.TY_LE_THONG_NHAT) },
+  _nen = { cauHinh: { tenDonVi: cau.TEN_DON_VI || '', kyDanhGia: cau.KY_DANH_GIA || '', hanHoanThanh: cau.HAN_HOAN_THANH || '', ngayKetThuc: ngayKT_(cauGoc.NGAY_KET_THUC), tyLeThongNhat: tyLe_('TY_LE_THONG_NHAT' in cauGoc ? cauGoc.TY_LE_THONG_NHAT : TY_LE_MAC_DINH) },
     kb: kb, sections: secs, muc: head, maTran: maTran, thang: thang, phanCong: pc };
   try { // lưu đệm theo khối 90 KB
     var s2 = JSON.stringify(_nen), parts = {}, ks = [];
@@ -424,10 +426,12 @@ function xuatTongHop_(taiXuong) {
 
   var s0 = out.getSheets()[0].setName('Thông tin chung');
   var info = [['TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ RỦI RO AN NINH HÀNG KHÔNG'], [ch.tenDonVi + ' – ' + ch.kyDanhGia], ['Thời điểm xuất: ' + fmt_(new Date())],
-    ['Số thành viên Hội đồng (đang kích hoạt): ' + th.soThanhVien], [''], ['PHƯƠNG PHÁP TỔNG HỢP (Mục 8.2 (Quy trình 4 bước), bước 3 – quy tắc 1 mức)'],
+    ['Số thành viên Hội đồng (đang kích hoạt): ' + th.soThanhVien], [''], ['PHƯƠNG PHÁP TỔNG HỢP' + (ch.tyLeThongNhat ? ' (ngưỡng thống nhất ' + ch.tyLeThongNhat + '% do Hội đồng chọn)' : ' (Mục 8.2 (Quy trình 4 bước), bước 3 – quy tắc 1 mức)')],
     ['• Chỉ tính phiếu "Hoàn thành"; phiếu "Không áp dụng" hoặc "Chưa đủ căn cứ" không tính vào mức.'],
-    ['• Với từng cột J (Mức khả năng xảy ra), O (Mức hậu quả), AA (Mức độ dễ bị tổn thương): ý kiến chênh nhau không quá 1 mức thì lấy mức đa số (hòa thì lấy mức cao hơn).'],
-    ['• Chênh từ 2 mức trở lên: đánh dấu "Cần thảo luận"; mức ghi trong bảng là trung vị (đề xuất) để Hội đồng thảo luận, chốt.'],
+    [ch.tyLeThongNhat ? '• Với từng cột J (Mức khả năng xảy ra), O (Mức hậu quả), AA (Mức độ dễ bị tổn thương): mức có từ ' + ch.tyLeThongNhat + '% số phiếu trở lên cùng chọn thì lấy mức đó (cột "Cùng mức" ghi tỷ lệ).'
+      : '• Với từng cột J (Mức khả năng xảy ra), O (Mức hậu quả), AA (Mức độ dễ bị tổn thương): ý kiến chênh nhau không quá 1 mức thì lấy mức đa số (hòa thì lấy mức cao hơn).'],
+    [ch.tyLeThongNhat ? '• Chưa đạt ngưỡng: đánh dấu "Cần thảo luận"; mức ghi trong bảng là trung vị (đề xuất) để Hội đồng thảo luận, Chủ tịch Hội đồng chốt.'
+      : '• Chênh từ 2 mức trở lên: đánh dấu "Cần thảo luận"; mức ghi trong bảng là trung vị (đề xuất) để Hội đồng thảo luận, chốt.'],
     ['• Q (Rủi ro hiện có) = ma trận(J, O); AC (Rủi ro còn lại) = ma trận(Q, AA) – Mục 2.4.1.1 (Nguyên tắc xếp hạng) Hướng dẫn QLRR.'],
     [''], ['Tài liệu sử dụng nội bộ cho Hội đồng.']];
   s0.getRange(1, 1, info.length, 1).setValues(info); s0.getRange('A1').setFontSize(14).setFontWeight('bold').setFontColor('#1d4ed8'); s0.setColumnWidth(1, 900);
